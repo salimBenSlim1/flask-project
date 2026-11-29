@@ -1,6 +1,6 @@
-// Streams an answer. Server-sent events: \`sources\` once, many \`token\`, then \`done\` (or \`error\`).
+// Streams an answer. Server-sent events: `sources` once, many `token`, then `done` (or `error`).
 export async function askStream(docId, { question, history }, { signal, onSources, onToken }) {
-  const res = await authedResponse(\`/documents/\${docId}/ask\`, {
+  const res = await authedResponse(`/documents/${docId}/ask`, {
     method: "POST",
     json: { question, history, stream: true },
     signal,
