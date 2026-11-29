@@ -45,6 +45,7 @@ class Config:
     CHUNK_SIZE = 1000
     CHUNK_OVERLAP = 150
     TOP_K = int(os.environ.get("TOP_K", "5"))
+    RAG_MIN_RELEVANCE_SCORE = float(os.environ.get("RAG_MIN_RELEVANCE_SCORE", "0.20"))
     ASK_RATE_LIMIT = int(os.environ.get("ASK_RATE_LIMIT", "20"))  # questions per minute per user
     INGEST_SYNC = os.environ.get("INGEST_SYNC", "false").lower() == "true"  # tests: no threads
 
