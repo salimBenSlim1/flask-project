@@ -9,7 +9,13 @@ from ..extensions import db
 from ..models.document import STATUS_READY, Chunk, Document
 from ..schemas import AskSchema, document_out, documents_out
 from ..services.rag import jobs
-from ..services.rag.chain import build_chain, chain_inputs, get_chat_model
+from ..services.rag.chain import (
+    build_chain,
+    chain_inputs,
+    get_chat_model,
+    sanitize_citation_stream,
+    sanitize_citations,
+)
 from ..services.rag.ingestion import ingest_document
 from ..services.rag.retrieval import search
 from ..utils import get_json_body
@@ -78,22 +84,42 @@ def _sse(event: str, payload) -> str:
     return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
 
 
+def _not_found_response(stream: bool):
+    answer = "I couldn't find that in the document."
+    if not stream:
+        return jsonify({"data": {"answer": answer, "sources": []}}), 200
+
+    def generate():
+        yield _sse("sources", [])
+        yield _sse("token", {"text": answer})
+        yield _sse("done", {})
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 def ask(doc_id: int):
     doc = _owned_document(doc_id)
     if doc.status != STATUS_READY:
         raise Conflict(f"This document is {doc.status}. Ask again once it's ready.", code="document_not_ready")
 
     data = AskSchema().load(get_json_body())
-    llm = get_chat_model()  # fail fast (503) before any streaming starts
-
     passages = search(g.current_user.id, doc.id, data["question"], current_app.config["TOP_K"])
+    if not passages or passages[0].score < current_app.config["RAG_MIN_RELEVANCE_SCORE"]:
+        return _not_found_response(data["stream"])
+
+    llm = get_chat_model()  # fail fast (503) before any streaming starts
     sources = [{"index": p.index, "page": p.page, "text": p.text, "score": p.score} for p in passages]
+    valid_indexes = {p.index for p in passages}
     chain = build_chain(llm)
     inputs = chain_inputs(doc.filename, data["question"], passages, data["history"])
 
     if not data["stream"]:
         try:
-            answer = chain.invoke(inputs)
+            answer = sanitize_citations(chain.invoke(inputs), valid_indexes)
         except Exception as exc:
             current_app.logger.exception("LLM call failed")
             raise BadGateway("The AI model request failed. Please try again.", code="llm_error") from exc
@@ -102,7 +128,7 @@ def ask(doc_id: int):
     def generate():
         yield _sse("sources", sources)
         try:
-            for token in chain.stream(inputs):
+            for token in sanitize_citation_stream(chain.stream(inputs), valid_indexes):
                 if token:
                     yield _sse("token", {"text": token})
         except Exception:
