@@ -33,6 +33,10 @@ when manually started.
   and **`EMBEDDING_DIM` to that model's output size** (check the provider docs), on a fresh database.
 - **pgvector**: the app runs `CREATE EXTENSION IF NOT EXISTS vector` on boot. If your DB user isn't allowed,
   run it once as an admin: `psql "$DATABASE_URL" -c 'CREATE EXTENSION vector;'`.
+- **CV job fit**: authenticated users can submit a PDF CV and pasted job description to
+  `POST /api/jobs/analyze` as multipart fields `cv` and `job_description`. The API analyzes the PDF in
+  memory and does not save the CV, job text, or report. `JOB_ANALYSIS_RATE_LIMIT` defaults to 5 requests
+  per user per minute. Only text-based PDFs are supported; LinkedIn URLs are not fetched.
 - **Big uploads / streaming on Vercel**: set `VITE_API_URL=https://<your-service>.onrender.com` in the Vercel
   project env (Production) and `CORS_ORIGINS=https://<your-app>.vercel.app` on Render. The browser then talks to
   the API directly, avoiding proxy body limits and response buffering.

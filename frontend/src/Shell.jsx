@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Posts from "./Posts";
 import Workspace from "./Workspace";
+import JobFit from "./JobFit";
 import { useAuth } from "./auth";
 
 export default function Shell() {
@@ -13,6 +14,7 @@ export default function Shell() {
         <strong className="brand">Marginalia</strong>
         <nav className="tabs" aria-label="Sections">
           <button aria-current={view === "documents" ? "page" : undefined} onClick={() => setView("documents")}>Documents</button>
+          <button aria-current={view === "job-fit" ? "page" : undefined} onClick={() => setView("job-fit")}>Job fit</button>
           <button aria-current={view === "posts" ? "page" : undefined} onClick={() => setView("posts")}>Posts</button>
         </nav>
         <div className="who">
@@ -21,7 +23,7 @@ export default function Shell() {
           <button className="btn small" onClick={logout}>Log out</button>
         </div>
       </header>
-      <div className="view">{view === "documents" ? <Workspace /> : <Posts />}</div>
+      <div className="view">{view === "documents" ? <Workspace /> : view === "job-fit" ? <JobFit /> : <Posts />}</div>
     </div>
   );
 }

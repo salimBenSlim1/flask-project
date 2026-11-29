@@ -42,7 +42,7 @@ PROMPT = ChatPromptTemplate.from_messages(
 )
 
 
-def get_chat_model():
+def get_chat_model(max_tokens: int = 1024):
     cfg = current_app.config
     if not cfg.get("ANTHROPIC_API_KEY"):
         raise ServiceUnavailable(
@@ -53,7 +53,7 @@ def get_chat_model():
         model=cfg["ANTHROPIC_MODEL"],
         api_key=cfg["ANTHROPIC_API_KEY"],
         temperature=0.2,
-        max_tokens=1024,
+        max_tokens=max_tokens,
         timeout=60,
         max_retries=2,
     )

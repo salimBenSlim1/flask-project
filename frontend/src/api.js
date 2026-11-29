@@ -140,6 +140,13 @@ export async function uploadDocument(file, { signal } = {}) {
 
 export const deleteDocument = (id) => authed(`/documents/${id}`, { method: "DELETE" });
 
+export async function analyzeJob(cv, jobDescription) {
+  const form = new FormData();
+  form.append("cv", cv);
+  form.append("job_description", jobDescription);
+  return (await authed("/jobs/analyze", { method: "POST", form })).data;
+}
+
 // Streams an answer. Server-sent events: `sources` once, many `token`, then `done` (or `error`).
 export async function askStream(docId, { question, history }, { signal, onSources, onToken }) {
   const res = await authedResponse(`/documents/${docId}/ask`, {

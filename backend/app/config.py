@@ -47,6 +47,9 @@ class Config:
     TOP_K = int(os.environ.get("TOP_K", "5"))
     RAG_MIN_RELEVANCE_SCORE = float(os.environ.get("RAG_MIN_RELEVANCE_SCORE", "0.20"))
     ASK_RATE_LIMIT = int(os.environ.get("ASK_RATE_LIMIT", "20"))  # questions per minute per user
+    JOB_ANALYSIS_RATE_LIMIT = int(os.environ.get("JOB_ANALYSIS_RATE_LIMIT", "5"))
+    MAX_JOB_DESCRIPTION_CHARS = 20000
+    MAX_CV_TEXT_CHARS = 80000
     INGEST_SYNC = os.environ.get("INGEST_SYNC", "false").lower() == "true"  # tests: no threads
 
 

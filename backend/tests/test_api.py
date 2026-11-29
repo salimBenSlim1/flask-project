@@ -1,4 +1,4 @@
-from conftest import auth_header, register
+from conftest import auth_header, make_pdf, register
 
 
 def test_register_login_me(client):
@@ -66,3 +66,44 @@ def test_weak_password_rejected(client):
     res = register(client, password="onlyletters")
     assert res.status_code == 422
     assert "number" in res.get_json()["error"]["details"]["password"][0]
+
+
+def test_job_analysis_requires_auth(client):
+    res = client.post("/api/jobs/analyze", data={})
+    assert res.status_code == 401
+
+
+def test_job_analysis_validates_pdf_and_job_description(client):
+    import io
+
+    headers = auth_header(client)
+    res = client.post("/api/jobs/analyze", data={
+        "cv": (io.BytesIO(b"not a pdf"), "cv.pdf"),
+        "job_description": "Backend developer",
+    }, headers=headers, content_type="multipart/form-data")
+    assert res.status_code == 400
+    assert res.get_json()["error"]["code"] == "invalid_file"
+
+    res = client.post("/api/jobs/analyze", data={
+        "cv": (io.BytesIO(make_pdf([""])), "scan.pdf"),
+        "job_description": "Backend developer",
+    }, headers=headers, content_type="multipart/form-data")
+    assert res.status_code == 400
+    assert res.get_json()["error"]["code"] == "empty_cv"
+
+
+def test_job_analysis_returns_report_without_persisting_upload(client, monkeypatch):
+    import io
+
+    from app.controllers import job_controller
+
+    headers = auth_header(client)
+    expected = {"score": 75, "requirements": [{"requirement": "Python", "status": "match", "cv_evidence": "Python"}]}
+    monkeypatch.setattr(job_controller.jobs, "analyze", lambda cv, job: expected)
+    response = client.post("/api/jobs/analyze", data={
+        "cv": (io.BytesIO(make_pdf(["Python engineering experience building reliable backend services for production customers"])), "cv.pdf"),
+        "job_description": "Build Python services",
+    }, headers=headers, content_type="multipart/form-data")
+    assert response.status_code == 200
+    assert response.get_json()["data"] == expected
+    assert response.get_json()["data"]["score"] == 75
