@@ -1,5 +1,6 @@
 """The generation half of RAG: prompt | model | parser (LangChain LCEL)."""
 import json
+import re
 
 from flask import current_app
 from langchain_core.messages import AIMessage, HumanMessage
@@ -9,6 +10,9 @@ from langchain_groq import ChatGroq
 
 from ...errors import ServiceUnavailable
 from .retrieval import Passage
+
+CITATION_RE = re.compile(r"\[(\d+)\]")
+OPEN_CITATION_RE = re.compile(r"\[\d*$")
 
 SYSTEM = """You answer questions about one document. Use the supplied excerpts as the only evidence about what the document says.
 
@@ -67,6 +71,42 @@ def format_context(passages: list[Passage]) -> str:
     )
 
 
+def sanitize_citations(answer: str, valid_indexes: set[int]) -> str:
+    """Remove source references that do not correspond to passages sent to the model."""
+    cleaned = CITATION_RE.sub(
+        lambda match: match.group(0) if int(match.group(1)) in valid_indexes else "",
+        answer,
+    )
+    return re.sub(r"[ \t]+([,.;:!?])", r"\1", cleaned)
+
+
+def sanitize_citation_stream(tokens, valid_indexes: set[int]):
+    """Validate citation markers across token boundaries while keeping answer streaming."""
+    citation_buffer = ""
+    output_buffer = ""
+
+    for token in tokens:
+        text = citation_buffer + token
+        open_citation = OPEN_CITATION_RE.search(text)
+        if open_citation:
+            safe_text = text[: open_citation.start()]
+            citation_buffer = text[open_citation.start() :]
+        else:
+            safe_text = text
+            citation_buffer = ""
+
+        output_buffer += sanitize_citations(safe_text, valid_indexes)
+        output_buffer = re.sub(r"[ \t]+([,.;:!?])", r"\1", output_buffer)
+        ready = len(output_buffer.rstrip())
+        if ready:
+            yield output_buffer[:ready]
+            output_buffer = output_buffer[ready:]
+
+    output_buffer += sanitize_citations(citation_buffer, valid_indexes)
+    if output_buffer:
+        yield output_buffer
+
+
 def to_messages(history: list[dict]):
     return [(HumanMessage if m["role"] == "user" else AIMessage)(content=m["content"]) for m in history]
 
@@ -78,4 +118,3 @@ def chain_inputs(title: str, question: str, passages: list[Passage], history: li
         "context": format_context(passages),
         "history": to_messages(history),
     }
-
