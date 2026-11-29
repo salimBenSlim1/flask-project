@@ -7,37 +7,7 @@ const STARTERS = [
   "List the key dates, names and numbers",
   "What are the main conclusions?",
 ];
-const STOPWORDS = new Set("what when where which who whom whose this that these those with from about have does your their there then than into over under".split(" "));
-
-function queryTerms(question = "") {
-  const words = question.toLowerCase().match(/\p{L}{4,}/gu) || [];
-  return [...new Set(words.filter((w) => !STOPWORDS.has(w)))];
-}
-
-function Highlighted({ text, terms }) {
-  if (!terms.length) return text;
-  const re = new RegExp(`(${terms.join("|")})`, "gi");
-  return text.split(re).map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
-}
-
-function Note({ source, active, terms }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <li id={`note-${source.index}`} className={`note${active ? " active" : ""}`}>
-      <div className="note-head">
-        <span className="tab">p. {source.page}</span>
-        <span className="cite static">{source.index}</span>
-      </div>
-      <button type="button" className={`excerpt${open ? " open" : ""}`} onClick={() => setOpen(!open)} aria-expanded={open}>
-        <Highlighted text={source.text} terms={terms} />
-      </button>
-    </li>
-  );
-}
-
 function Turn({ question, message }) {
-  const [active, setActive] = useState(null);
-  const terms = queryTerms(question);
   const streaming = message.status === "streaming";
   const [copied, setCopied] = useState(false);
 
@@ -85,22 +55,12 @@ function Turn({ question, message }) {
                 </div>
               )}
               {message.content && (
-                <RichText text={message.content} sources={message.sources} activeNote={active} onCite={setActive} streaming={streaming} />
+                <RichText text={message.content} sources={message.sources} streaming={streaming} />
               )}
               {message.status === "done" && !message.content && <p className="muted">No answer came back. Try rephrasing.</p>}
               {message.stopped && <p className="muted small-note">Generation stopped.</p>}
             </div>
 
-            {message.sources.length > 0 && (
-              <details className="notes" open>
-                <summary>Sources in your document ({message.sources.length})</summary>
-                <ol>
-                  {message.sources.map((s) => (
-                    <Note key={s.index} source={s} active={active === s.index} terms={terms} />
-                  ))}
-                </ol>
-              </details>
-            )}
           </div>
         </div>
       </div>
