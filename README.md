@@ -1,6 +1,10 @@
 # Marginalia
 
 <p align="center">
+  <img src="./Capture%20d'%C3%A9cran%202026-11-29%20112650.png" alt="Marginalia — PDF document chat interface" width="100%" />
+</p>
+
+<p align="center">
   <strong>A thoughtful workspace for understanding your PDFs.</strong><br />
   Upload a document, ask questions in natural language, and explore answers grounded in the original pages.
 </p>
