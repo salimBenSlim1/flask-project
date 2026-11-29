@@ -42,29 +42,43 @@ function Turn({ question, message }) {
 
   return (
     <section className="turn">
-      <h3 className="q">{question}</h3>
-      <div className="a-grid">
-        <div className="a-col">
-          {message.status === "error" && (
-            <div className="alert" role="alert">{message.error}</div>
-          )}
-          {(message.content || streaming) && (
-            <RichText text={message.content} sources={message.sources} activeNote={active} onCite={setActive} streaming={streaming} />
-          )}
-          {message.status === "done" && !message.content && <p className="muted">No answer came back. Try rephrasing.</p>}
-          {message.stopped && <p className="muted small-note">Stopped.</p>}
-        </div>
+      <div className="user-message">
+        <div className="message-avatar user-avatar" aria-hidden="true">You</div>
+        <div className="user-bubble">{question}</div>
+      </div>
+      <div className="assistant-message">
+        <div className="message-avatar assistant-avatar" aria-hidden="true">✳</div>
+        <div className="assistant-body">
+          <div className="assistant-meta">
+            <strong>Marginalia</strong>
+            <span className={streaming ? "response-status is-streaming" : "response-status"}>
+              {streaming ? "Thinking" : message.status === "error" ? "Couldn't answer" : message.stopped ? "Stopped" : "Answer"}
+            </span>
+          </div>
+          <div className="a-grid">
+            <div className="a-col">
+              {message.status === "error" && (
+                <div className="alert" role="alert">{message.error}</div>
+              )}
+              {(message.content || streaming) && (
+                <RichText text={message.content} sources={message.sources} activeNote={active} onCite={setActive} streaming={streaming} />
+              )}
+              {message.status === "done" && !message.content && <p className="muted">No answer came back. Try rephrasing.</p>}
+              {message.stopped && <p className="muted small-note">Generation stopped.</p>}
+            </div>
 
-        {message.sources.length > 0 && (
-          <details className="notes" open>
-            <summary>Where this comes from ({message.sources.length})</summary>
-            <ol>
-              {message.sources.map((s) => (
-                <Note key={s.index} source={s} active={active === s.index} terms={terms} />
-              ))}
-            </ol>
-          </details>
-        )}
+            {message.sources.length > 0 && (
+              <details className="notes" open>
+                <summary>Sources in your document ({message.sources.length})</summary>
+                <ol>
+                  {message.sources.map((s) => (
+                    <Note key={s.index} source={s} active={active === s.index} terms={terms} />
+                  ))}
+                </ol>
+              </details>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
@@ -148,11 +162,15 @@ export default function Chat({ doc, messages, setThread, onBack, onDelete }) {
         <div className="thread-inner">
           {turns.length === 0 ? (
             <div className="starter">
-              <h3>Ask anything about this document</h3>
-              <p className="muted">Answers cite the pages they come from, shown in the margin.</p>
+              <div className="starter-mark" aria-hidden="true">✳</div>
+              <p className="starter-eyebrow">YOUR DOCUMENT IS READY</p>
+              <h3>What would you like to understand?</h3>
+              <p className="muted">Ask a question, explore an idea, or find a detail. Answers are grounded in your PDF, with page references.</p>
               <div className="starter-list">
                 {STARTERS.map((s) => (
-                  <button key={s} className="btn" onClick={() => send(s)}>{s}</button>
+                  <button key={s} className="starter-prompt" onClick={() => send(s)}>
+                    <span>{s}</span><span aria-hidden="true">↗</span>
+                  </button>
                 ))}
               </div>
             </div>
@@ -162,28 +180,31 @@ export default function Chat({ doc, messages, setThread, onBack, onDelete }) {
         </div>
       </div>
 
-      <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <textarea
-          value={text}
-          rows={1}
-          placeholder="Ask a question about this document"
-          aria-label="Your question"
-          maxLength={1000}
-          onChange={(e) => {
-            setText(e.target.value);
-            e.target.style.height = "auto";
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); }
-          }}
-        />
-        {busy ? (
-          <button type="button" className="btn" onClick={() => abort.current?.abort()}>Stop</button>
-        ) : (
-          <button className="btn primary" disabled={!text.trim()}>Ask</button>
-        )}
-      </form>
+      <div className="composer-wrap">
+        <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+          <textarea
+            value={text}
+            rows={1}
+            placeholder="Message your document…"
+            aria-label="Message your document"
+            maxLength={1000}
+            onChange={(e) => {
+              setText(e.target.value);
+              e.target.style.height = "auto";
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); }
+            }}
+          />
+          {busy ? (
+            <button type="button" className="send-button stop-button" onClick={() => abort.current?.abort()} aria-label="Stop generating">Stop</button>
+          ) : (
+            <button className="send-button" disabled={!text.trim()} aria-label="Send message">↑</button>
+          )}
+        </form>
+        <p className="composer-hint">Enter to send <span>·</span> Shift + Enter for a new line <span>·</span> Answers may make mistakes, so check the cited pages.</p>
+      </div>
     </section>
   );
 }
