@@ -6,6 +6,25 @@ function toBlocks(text) {
   const blocks = [];
   let list = null;
   for (const line of text.split("\n")) {
+    const heading = line.match(/^#{1,3}\\s+(.+)$/);
+    if (heading) {
+      list = null;
+      blocks.push({ type: "heading", level: Math.min(line.match(/^#+/)[0].length, 3), text: heading[1] });
+      continue;
+    }
+    if (/^\\s*[-*_]{3,}\\s*$/.test(line)) {
+      list = null;
+      blocks.push({ type: "rule" });
+      continue;
+    }
+    const quote = line.match(/^\\s*>\\s?(.*)$/);
+    if (quote) {
+      list = null;
+      const lastQuote = blocks[blocks.length - 1];
+      if (lastQuote && lastQuote.type === "quote") lastQuote.lines.push(quote[1]);
+      else blocks.push({ type: "quote", lines: [quote[1]] });
+      continue;
+    }
     const item = line.match(LIST_ITEM);
     if (item) {
       const ordered = /^\s*\d/.test(line);
@@ -63,6 +82,14 @@ export default function RichText({ text, sources = [], activeNote, onCite = () =
       {blocks.map((b, i) => {
         const isLast = i === blocks.length - 1;
         const caret = streaming && isLast ? <span className="caret" aria-hidden="true" /> : null;
+        if (b.type === "heading") {
+          const Tag = b.level === 1 ? "h2" : b.level === 2 ? "h3" : "h4";
+          return <Tag className="answer-heading" key={i}><Inline text={b.text} {...props} /></Tag>;
+        }
+        if (b.type === "rule") return <hr className="answer-rule" key={i} />;
+        if (b.type === "quote") {
+          return <blockquote className="answer-quote" key={i}><Inline text={b.lines.join(" ")} {...props} /></blockquote>;
+        }
         if (b.type === "list") {
           const Tag = b.ordered ? "ol" : "ul";
           return (
