@@ -6,18 +6,18 @@ function toBlocks(text) {
   const blocks = [];
   let list = null;
   for (const line of text.split("\n")) {
-    const heading = line.match(/^#{1,3}\\s+(.+)$/);
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
     if (heading) {
       list = null;
       blocks.push({ type: "heading", level: Math.min(line.match(/^#+/)[0].length, 3), text: heading[1] });
       continue;
     }
-    if (/^\\s*[-*_]{3,}\\s*$/.test(line)) {
+    if (/^\s*[-*_]{3,}\s*$/.test(line)) {
       list = null;
       blocks.push({ type: "rule" });
       continue;
     }
-    const quote = line.match(/^\\s*>\\s?(.*)$/);
+    const quote = line.match(/^\s*>\s?(.*)$/);
     if (quote) {
       list = null;
       const lastQuote = blocks[blocks.length - 1];
