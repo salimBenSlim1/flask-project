@@ -39,6 +39,7 @@ function Turn({ question, message }) {
   const [active, setActive] = useState(null);
   const terms = queryTerms(question);
   const streaming = message.status === "streaming";
+  const [copied, setCopied] = useState(false);
 
   return (
     <section className="turn">
@@ -52,15 +53,38 @@ function Turn({ question, message }) {
           <div className="assistant-meta">
             <strong>Marginalia</strong>
             <span className={streaming ? "response-status is-streaming" : "response-status"}>
-              {streaming ? "Thinking" : message.status === "error" ? "Couldn't answer" : message.stopped ? "Stopped" : "Answer"}
+              {streaming ? (message.content ? "Writing" : "Finding relevant passages") : message.status === "error" ? "Couldn't answer" : message.stopped ? "Stopped" : "Response"}
             </span>
+            {message.content && !streaming && message.status === "done" && (
+              <button
+                type="button"
+                className="copy-answer"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(message.content);
+                    setCopied(true);
+                  } catch {
+                    setCopied(false);
+                  }
+                }}
+                aria-label="Copy answer"
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            )}
           </div>
           <div className="a-grid">
             <div className="a-col">
               {message.status === "error" && (
                 <div className="alert" role="alert">{message.error}</div>
               )}
-              {(message.content || streaming) && (
+              {streaming && !message.content && (
+                <div className="thinking-state" role="status" aria-live="polite">
+                  <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+                  <span>Reading the document and preparing an answer</span>
+                </div>
+              )}
+              {message.content && (
                 <RichText text={message.content} sources={message.sources} activeNote={active} onCite={setActive} streaming={streaming} />
               )}
               {message.status === "done" && !message.content && <p className="muted">No answer came back. Try rephrasing.</p>}
