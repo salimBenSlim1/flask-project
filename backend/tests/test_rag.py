@@ -152,6 +152,60 @@ def test_ask_retrieves_the_right_page(client, alice, llm):
     assert "monthly rent is 1200" in llm.prompts[0]
 
 
+def test_hybrid_retrieval_uses_lexical_matches_when_vector_scores_tie(client, alice, monkeypatch, llm):
+    class ZeroQueryEmbedding:
+        def embed_query(self, _query):
+            return [0.0] * 384
+
+    monkeypatch.setattr("app.services.rag.retrieval.get_embeddings", lambda: ZeroQueryEmbedding())
+    doc_id = upload(client, alice, PAGES).get_json()["data"]["id"]
+    response = client.post(
+        f"/api/documents/{doc_id}/ask",
+        json={"question": "monthly rent", "stream": False},
+        headers=alice,
+    )
+
+    assert response.get_json()["data"]["sources"][0]["page"] == 2
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_low_relevance_question_returns_not_found_without_calling_model(client, app, alice, llm, stream):
+    app.config["RAG_MIN_RELEVANCE_SCORE"] = 0.2
+    doc_id = upload(client, alice, PAGES).get_json()["data"]["id"]
+    response = client.post(
+        f"/api/documents/{doc_id}/ask",
+        json={"question": "moon colony population", "stream": stream},
+        headers=alice,
+    )
+
+    assert response.status_code == 200
+    assert llm.prompts == []
+    if stream:
+        events = [json.loads(part.split("data: ", 1)[1]) for part in response.get_data(as_text=True).strip().split("\n\n")]
+        assert events[0] == []
+        assert events[1]["text"] == "I couldn't find that in the document."
+    else:
+        assert response.get_json()["data"] == {
+            "answer": "I couldn't find that in the document.",
+            "sources": [],
+        }
+
+
+def test_invalid_citations_are_removed_from_final_answer():
+    from app.services.rag.chain import sanitize_citations
+
+    assert sanitize_citations("Members may borrow three books [1]. Visitors may borrow ten [9].", {1}) == (
+        "Members may borrow three books [1]. Visitors may borrow ten."
+    )
+
+
+def test_streaming_citation_validation_handles_split_tokens():
+    from app.services.rag.chain import sanitize_citation_stream
+
+    streamed = "".join(sanitize_citation_stream(["Rule [", "1", "] applies; see [9", "]"], {1}))
+    assert streamed == "Rule [1] applies; see "
+
+
 def test_context_encodes_each_passage_as_untrusted_json_data():
     from app.services.rag.chain import format_context
     from app.services.rag.retrieval import Passage
@@ -203,12 +257,16 @@ def test_users_cannot_touch_each_others_documents(client, alice, bob, llm):
 def test_retrieval_never_crosses_users(client, alice, bob, llm):
     upload(client, alice, ["Alice secret: the vault code is 4821."])
     bob_doc = upload(client, bob, ["Bob notes about gardening and tomatoes."]).get_json()["data"]["id"]
-    client.post(
+    response = client.post(
         f"/api/documents/{bob_doc}/ask",
         json={"question": "What is the vault code?", "stream": False},
         headers=bob,
     )
-    assert "4821" not in llm.prompts[0]
+    assert llm.prompts == []
+    assert response.get_json()["data"] == {
+        "answer": "I couldn't find that in the document.",
+        "sources": [],
+    }
 
 
 def test_delete_removes_document_and_chunks(client, app, alice):
@@ -305,4 +363,3 @@ def test_pdf_builder_roundtrip():
 
     reader = PdfReader(io.BytesIO(make_pdf(["hello (world)"])))
     assert "hello (world)" in reader.pages[0].extract_text()
-
