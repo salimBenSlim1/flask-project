@@ -1,6 +1,6 @@
-// Streams an answer. Server-sent events: `sources` once, many `token`, then `done` (or `error`).
+// Streams an answer. Server-sent events: \`sources\` once, many \`token\`, then \`done\` (or \`error\`).
 export async function askStream(docId, { question, history }, { signal, onSources, onToken }) {
-  const res = await authedResponse(`/documents/${docId}/ask`, {
+  const res = await authedResponse(\`/documents/\${docId}/ask\`, {
     method: "POST",
     json: { question, history, stream: true },
     signal,
@@ -19,7 +19,7 @@ export async function askStream(docId, { question, history }, { signal, onSource
   const dispatch = (frame) => {
     let event = "message";
     const data = [];
-    for (const line of frame.split(/\\r\\n|\\n|\\r/)) {
+    for (const line of frame.split(/\r\n|\n|\r/)) {
       if (!line || line.startsWith(":")) continue;
       const separator = line.indexOf(":");
       const field = separator < 0 ? line : line.slice(0, separator);
@@ -31,7 +31,7 @@ export async function askStream(docId, { question, history }, { signal, onSource
 
     let payload;
     try {
-      payload = JSON.parse(data.join("\\n"));
+      payload = JSON.parse(data.join("\n"));
     } catch {
       throw new ApiError(502, "invalid_stream", "The server sent an invalid streaming response.");
     }
@@ -53,7 +53,7 @@ export async function askStream(docId, { question, history }, { signal, onSource
 
       // Keep incomplete frames in the buffer; delimiters can cross network chunks.
       let boundary;
-      while ((boundary = /\\r\\n\\r\\n|\\n\\n|\\r\\r/.exec(buffer))) {
+      while ((boundary = /\r\n\r\n|\n\n|\r\r/.exec(buffer))) {
         dispatch(buffer.slice(0, boundary.index));
         buffer = buffer.slice(boundary.index + boundary[0].length);
       }
