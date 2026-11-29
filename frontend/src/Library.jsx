@@ -7,7 +7,7 @@ function statusText(doc) {
   return doc.page_count === 1 ? "1 page" : `${doc.page_count} pages`;
 }
 
-export default function Library({ docs, selectedId, onSelect, onUpload, uploading, error }) {
+export default function Library({ docs, selectedId, onSelect, onUpload, uploads, onCancelUpload, error, onToggleLibrary, hidden }) {
   const input = useRef(null);
   const [dragging, setDragging] = useState(false);
 
@@ -18,16 +18,21 @@ export default function Library({ docs, selectedId, onSelect, onUpload, uploadin
 
   return (
     <aside
+      id="document-library"
       className={`library${dragging ? " dragging" : ""}`}
+      hidden={hidden}
       onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files); }}
     >
       <div className="library-head">
         <h2>Documents</h2>
-        <button className="btn primary small" onClick={() => input.current.click()} disabled={uploading}>
-          {uploading ? "Uploading…" : "Upload PDF"}
-        </button>
+        <div className="library-actions">
+          <button type="button" className="library-collapse" onClick={onToggleLibrary} aria-label="Hide document library" title="Hide document library">←</button>
+          <button className="btn primary small" onClick={() => input.current.click()}>
+            Upload PDF
+          </button>
+        </div>
         <input
           ref={input}
           type="file"
@@ -38,6 +43,18 @@ export default function Library({ docs, selectedId, onSelect, onUpload, uploadin
       </div>
 
       <ErrorBanner error={error} />
+
+      {uploads.length > 0 && (
+        <ul className="upload-list" aria-label="Uploads in progress" aria-live="polite">
+          {uploads.map((upload) => (
+            <li className="upload-item" key={upload.id}>
+              <span className="upload-name" title={upload.filename}>{upload.filename}</span>
+              <span className="upload-progress">Uploading…</span>
+              <button type="button" className="upload-cancel" onClick={() => onCancelUpload(upload.id)} aria-label={`Cancel upload of ${upload.filename}`}>Cancel</button>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {docs === null && <p className="muted pad">Loading…</p>}
       {docs?.length === 0 && (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "./api";
 import Chat from "./Chat";
 import Library from "./Library";
@@ -7,7 +7,10 @@ export default function Workspace() {
   const [docs, setDocs] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
   const [threads, setThreads] = useState({});
-  const [uploading, setUploading] = useState(false);
+  const [uploads, setUploads] = useState([]);
+  const uploadControllers = useRef(new Map());
+  const uploadSequence = useRef(0);
+  const [libraryOpen, setLibraryOpen] = useState(true);
   const [error, setError] = useState(null);
 
   const refresh = useCallback(async () => {
@@ -43,17 +46,33 @@ export default function Workspace() {
   );
 
   async function onUpload(file) {
-    setUploading(true);
+    const id = ++uploadSequence.current;
+    const controller = new AbortController();
+    uploadControllers.current.set(id, controller);
+    setUploads((active) => [...active, { id, filename: file.name }]);
     setError(null);
     try {
-      const doc = await api.uploadDocument(file);
+      const doc = await api.uploadDocument(file, { signal: controller.signal });
+      if (controller.signal.aborted) return;
       setDocs((d) => [doc, ...(d || [])]);
-      setSelectedId(doc.id);
+      selectDocument(doc.id);
     } catch (err) {
-      setError(err);
+      if (err.name !== "AbortError" && !controller.signal.aborted) setError(err);
     } finally {
-      setUploading(false);
+      uploadControllers.current.delete(id);
+      setUploads((active) => active.filter((upload) => upload.id !== id));
     }
+  }
+
+  function cancelUpload(id) {
+    uploadControllers.current.get(id)?.abort();
+    uploadControllers.current.delete(id);
+    setUploads((active) => active.filter((upload) => upload.id !== id));
+  }
+
+  function selectDocument(id) {
+    setSelectedId(id);
+    if (window.matchMedia("(max-width: 860px)").matches) setLibraryOpen(false);
   }
 
   async function onDelete(doc) {
@@ -71,10 +90,34 @@ export default function Workspace() {
   const doc = docs?.find((d) => d.id === selectedId) || null;
 
   return (
-    <div className="workspace" data-view={doc ? "chat" : "library"}>
-      <Library docs={docs} selectedId={selectedId} onSelect={setSelectedId} onUpload={onUpload} uploading={uploading} error={error} />
+    <div className={`workspace${libraryOpen ? " library-open" : ""}`} data-view={doc ? "chat" : "library"} data-library-open={libraryOpen}>
+      <Library
+        docs={docs}
+        selectedId={selectedId}
+        onSelect={selectDocument}
+        onUpload={onUpload}
+        uploads={uploads}
+        onCancelUpload={cancelUpload}
+        error={error}
+        onToggleLibrary={() => setLibraryOpen(false)}
+        hidden={!libraryOpen}
+      />
 
       <main className="stage">
+        <div className="stage-toolbar">
+          <button
+            type="button"
+            className="library-toggle"
+            onClick={() => setLibraryOpen((open) => !open)}
+            aria-expanded={libraryOpen}
+            aria-controls="document-library"
+            aria-label={libraryOpen ? "Hide document library" : "Show document library"}
+            title={libraryOpen ? "Hide document library" : "Show document library"}
+          >
+            <span aria-hidden="true">{libraryOpen ? "←" : "☰"}</span>
+            <span>{libraryOpen ? "Hide library" : "Documents"}</span>
+          </button>
+        </div>
         {!doc && (
           <div className="state">
             <h2>Ask your documents</h2>
@@ -104,7 +147,7 @@ export default function Workspace() {
             doc={doc}
             messages={threads[doc.id] || []}
             setThread={setThread}
-            onBack={() => setSelectedId(null)}
+            onBack={() => { setSelectedId(null); setLibraryOpen(true); }}
             onDelete={() => onDelete(doc)}
           />
         )}

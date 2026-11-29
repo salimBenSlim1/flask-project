@@ -132,10 +132,10 @@ export const deletePost = (id) => authed(`/posts/${id}`, { method: "DELETE" });
 // ---- documents (RAG) ----
 export const listDocuments = async () => (await authed("/documents")).data;
 
-export async function uploadDocument(file) {
+export async function uploadDocument(file, { signal } = {}) {
   const form = new FormData();
   form.append("file", file);
-  return (await authed("/documents", { method: "POST", form })).data;
+  return (await authed("/documents", { method: "POST", form, signal })).data;
 }
 
 export const deleteDocument = (id) => authed(`/documents/${id}`, { method: "DELETE" });

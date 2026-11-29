@@ -66,11 +66,27 @@ input, textarea { font: inherit; padding: 0.6rem 0.7rem; border: 1px solid var(-
 .view { min-height: 0; overflow: auto; }
 
 /* ---------- workspace ---------- */
-.workspace { height: 100%; display: grid; grid-template-columns: 300px minmax(0, 1fr); }
+.workspace { height: 100%; min-height: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.workspace.library-open { grid-template-columns: 300px minmax(0, 1fr); }
 .library { background: var(--surface); border-right: 1px solid var(--rule); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.library[hidden] { display: none; }
 .library.dragging { outline: 2px dashed var(--pen); outline-offset: -8px; }
-.library-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem; }
+.library-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 1rem; }
 .library-head h2 { font: 600 1.1rem var(--serif); }
+.library-actions { display: flex; align-items: center; gap: 0.45rem; }
+.library-collapse, .library-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 36px; padding: 0.35rem 0.65rem; border: 1px solid var(--rule); border-radius: 9px; background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.library-collapse { width: 34px; padding: 0; font-size: 1rem; }
+.library-collapse:hover, .library-toggle:hover { color: var(--pen); border-color: var(--pen); }
+.stage-toolbar { display: flex; align-items: center; min-height: 48px; padding: 0.35rem 1rem; border-bottom: 1px solid var(--rule); background: var(--surface); }
+.library-toggle { font-size: 0.82rem; }
+.library-open .stage-toolbar { justify-content: flex-start; }
+.upload-list { list-style: none; margin: 0 0.75rem 0.65rem; padding: 0.5rem; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+.upload-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.5rem; align-items: center; padding: 0.4rem; }
+.upload-item + .upload-item { border-top: 1px solid var(--rule); }
+.upload-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; font-weight: 600; }
+.upload-progress { color: var(--ink-2); font-size: 0.72rem; }
+.upload-cancel { grid-column: 2; grid-row: 1 / span 2; border: 0; background: none; color: var(--danger); font-size: 0.78rem; cursor: pointer; }
+.upload-cancel:hover { text-decoration: underline; }
 .library .alert { margin: 0 1rem 0.5rem; }
 .doc-list { list-style: none; margin: 0; padding: 0 0.5rem 1rem; }
 .doc { width: 100%; text-align: left; background: none; border: 0; border-left: 3px solid transparent; border-radius: 6px; padding: 0.6rem 0.75rem; cursor: pointer; display: grid; gap: 0.1rem; position: relative; }
@@ -144,8 +160,8 @@ mark { background: var(--mark); color: #1b1b1b; border-radius: 2px; padding: 0 1
   .topbar { gap: 0.75rem; padding: 0 0.75rem; flex-wrap: wrap; }
   .brand { display: none; }
   .who span { display: none; }
-  .workspace { grid-template-columns: 1fr; }
-  .workspace[data-view="chat"] .library, .workspace[data-view="library"] .stage { display: none; }
+  .workspace, .workspace.library-open { grid-template-columns: minmax(0, 1fr); }
+  .workspace.library-open .library { position: absolute; z-index: 5; inset: 0 auto 0 0; width: min(320px, 88vw); box-shadow: 12px 0 32px color-mix(in srgb, var(--ink) 13%, transparent); }
   .back { display: inline-block; }
   .chat-head, .thread, .composer { padding-left: 1rem; padding-right: 1rem; }
   .chat-title { flex-direction: column; gap: 0; }
