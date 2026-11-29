@@ -299,3 +299,95 @@ body { background: var(--paper); }
 @media (prefers-reduced-motion: reduce) {
   .assistant-body, .answer > *, .thinking-dots i { animation: none !important; }
 }
+
+
+/* ---------- focused, full-width chat layout (without source sidebar) ---------- */
+.thread {
+  padding: clamp(1.5rem, 3vw, 2.75rem) clamp(1rem, 4vw, 2.5rem);
+}
+.thread-inner {
+  width: 100%;
+  max-width: 1180px;
+}
+.turn {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto 3rem;
+}
+.a-grid {
+  display: block;
+}
+.a-col {
+  width: 100%;
+  min-width: 0;
+}
+.assistant-message {
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 1rem;
+}
+.message-avatar {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+}
+.assistant-message .answer {
+  width: 100%;
+  max-width: 88ch;
+  font-size: 1.06rem;
+  line-height: 1.85;
+}
+.user-message {
+  max-width: 84%;
+  margin-bottom: 1.8rem;
+}
+.user-bubble {
+  max-width: 100%;
+  padding: 0.9rem 1.15rem;
+  font-size: 1rem;
+}
+.composer-wrap {
+  width: min(100%, 1180px);
+  padding: 1rem clamp(1rem, 4vw, 2.5rem) 0.85rem;
+}
+.composer {
+  padding: 0.65rem;
+}
+.composer textarea {
+  font-size: 1rem;
+  min-height: 46px;
+}
+.send-button {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+.cite {
+  display: inline-block;
+  font-style: normal;
+  line-height: 1;
+  cursor: help;
+}
+@media (max-width: 860px) {
+  .thread {
+    padding: 1.25rem 0.85rem;
+  }
+  .turn {
+    margin-bottom: 2.25rem;
+  }
+  .assistant-message {
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .message-avatar {
+    width: 28px;
+    height: 28px;
+    flex-basis: 28px;
+  }
+  .assistant-message .answer {
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  .user-message {
+    max-width: 94%;
+  }
+}
