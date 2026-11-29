@@ -47,7 +47,7 @@ function toBlocks(text) {
   return blocks.filter((b) => b.type !== "gap");
 }
 
-function Inline({ text, sources, activeNote, onCite }) {
+function Inline({ text, sources }) {
   return text.split(INLINE).map((part, i) => {
     if (!part) return null;
     if (part.length > 4 && part.startsWith("**") && part.endsWith("**")) return <strong key={i}>{part.slice(2, -2)}</strong>;
@@ -55,28 +55,16 @@ function Inline({ text, sources, activeNote, onCite }) {
     const cite = part.match(/^\[(\d+)\]$/);
     if (cite && sources.some((s) => s.index === Number(cite[1]))) {
       const n = Number(cite[1]);
-      return (
-        <button
-          key={i}
-          type="button"
-          className="cite"
-          aria-label={`Show source ${n}`}
-          aria-pressed={activeNote === n}
-          onMouseEnter={() => onCite(n)}
-          onFocus={() => onCite(n)}
-          onClick={() => onCite(n)}
-        >
-          {n}
-        </button>
-      );
+      const source = sources.find((s) => s.index === n);
+      return <sup key={i} className="cite" title={`Page ${source.page}`}>{n}</sup>;
     }
     return part;
   });
 }
 
-export default function RichText({ text, sources = [], activeNote, onCite = () => {}, streaming = false }) {
+export default function RichText({ text, sources = [], streaming = false }) {
   const blocks = toBlocks(text);
-  const props = { sources, activeNote, onCite };
+  const props = { sources };
   return (
     <div className="answer">
       {blocks.map((b, i) => {
