@@ -20,6 +20,10 @@ when manually started.
 - Schema changes: add Flask-Migrate and run migrations via `preDeployCommand` in `render.yaml`.
 
 ## RAG settings (Marginalia)
+- **Retrieval** combines vector similarity with BM25-style keyword matching so exact dates,
+  names, and rule wording can rank alongside semantically similar passages. Answers are skipped
+  when the best passage scores below `RAG_MIN_RELEVANCE_SCORE` (default `0.20`); lower the value
+  to include weaker matches, or raise it to be more conservative. Tune it against representative documents.
 - **Groq** is used to answer questions. Set `ANTHROPIC_API_KEY` to your Groq API key and
   `ANTHROPIC_MODEL` to the Groq model name (for example, `openai/gpt-oss-20b`) on Render.
   The existing variable names are retained so the current Render environment does not need renaming.
