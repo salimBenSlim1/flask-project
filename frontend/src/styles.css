@@ -1,17 +1,17 @@
 /* Marginalia: cool paper, ink-blue pen, highlighter-yellow marks. */
 :root {
-  --paper: #eef1f5; --surface: #ffffff; --ink: #161c2a; --ink-2: #4d576b; --rule: #d6dce6;
-  --pen: #22337a; --pen-ink: #ffffff; --mark: #ffe24d; --mark-soft: rgba(255, 226, 77, 0.38);
-  --danger: #b3261e; --danger-bg: #fdeceb;
+  --paper: #f4f1e8; --surface: #fffcf6; --ink: #1e2c27; --ink-2: #65736b; --rule: #ddd8c9;
+  --pen: #276252; --pen-ink: #ffffff; --mark: #e8c46a; --mark-soft: rgba(232, 196, 106, 0.32);
+  --danger: #b64f3c; --danger-bg: #f8e9e3;
   --sans: "Hanken Grotesk Variable", system-ui, sans-serif;
   --serif: "Newsreader Variable", Georgia, serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #10131a; --surface: #171b25; --ink: #e8ebf3; --ink-2: #98a2b6; --rule: #293042;
-    --pen: #8fa3ff; --pen-ink: #10131a; --mark: #ffd93d; --mark-soft: rgba(255, 217, 61, 0.22);
-    --danger: #ff8f86; --danger-bg: #2b1618;
+    --paper: #101916; --surface: #18231e; --ink: #e8eee8; --ink-2: #a0b0a6; --rule: #314139;
+    --pen: #73b49b; --pen-ink: #10211a; --mark: #e1bc63; --mark-soft: rgba(225, 188, 99, 0.18);
+    --danger: #f08f79; --danger-bg: #36211c;
     color-scheme: dark;
   }
 }
@@ -226,32 +226,32 @@ mark { background: var(--mark); color: #1b1b1b; border-radius: 2px; padding: 0 1
 
 /* ---------- contemporary palette + answer presentation ---------- */
 :root {
-  --paper: #f6f7fb;
-  --surface: #ffffff;
-  --ink: #171a2b;
-  --ink-2: #667085;
-  --rule: #e5e8f0;
-  --pen: #5b5ce2;
+  --paper: #f4f1e8;
+  --surface: #fffcf6;
+  --ink: #1e2c27;
+  --ink-2: #65736b;
+  --rule: #ddd8c9;
+  --pen: #276252;
   --pen-ink: #ffffff;
-  --mark: #ffe39a;
-  --mark-soft: rgba(255, 227, 154, 0.34);
-  --danger: #c43d55;
-  --danger-bg: #fff0f2;
+  --mark: #e8c46a;
+  --mark-soft: rgba(232, 196, 106, 0.32);
+  --danger: #b64f3c;
+  --danger-bg: #f8e9e3;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0d1220;
-    --surface: #151c2c;
-    --ink: #edf0f7;
-    --ink-2: #9aa6bb;
-    --rule: #29344a;
-    --pen: #a5a6ff;
-    --pen-ink: #17182d;
-    --mark: #f5d27a;
-    --mark-soft: rgba(245, 210, 122, 0.16);
-    --danger: #ff8c9c;
-    --danger-bg: #301b29;
+    --paper: #101916;
+    --surface: #18231e;
+    --ink: #e8eee8;
+    --ink-2: #a0b0a6;
+    --rule: #314139;
+    --pen: #73b49b;
+    --pen-ink: #10211a;
+    --mark: #e1bc63;
+    --mark-soft: rgba(225, 188, 99, 0.18);
+    --danger: #f08f79;
+    --danger-bg: #36211c;
     color-scheme: dark;
   }
 }
@@ -264,7 +264,7 @@ body { background: var(--paper); }
 .btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--pen) 55%, var(--rule)); }
 .btn.primary { box-shadow: 0 3px 9px color-mix(in srgb, var(--pen) 20%, transparent); }
 .user-bubble { background: color-mix(in srgb, var(--pen) 9%, var(--surface)); border-color: color-mix(in srgb, var(--pen) 15%, var(--rule)); }
-.assistant-avatar, .starter-mark { background: linear-gradient(145deg, var(--pen), color-mix(in srgb, var(--pen) 68%, #8c79ed)); }
+.assistant-avatar, .starter-mark { background: linear-gradient(145deg, var(--pen), color-mix(in srgb, var(--pen) 68%, #9fc8a5)); }
 .assistant-body { animation: answer-enter 260ms ease-out both; }
 @keyframes answer-enter {
   from { opacity: 0; transform: translateY(5px); }
@@ -407,3 +407,4 @@ body { background: var(--paper); }
     max-width: 94%;
   }
 }
+
