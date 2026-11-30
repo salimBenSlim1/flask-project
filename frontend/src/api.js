@@ -13,11 +13,12 @@ let onSessionExpired = () => {};
 export const setOnSessionExpired = (fn) => (onSessionExpired = fn);
 
 export class ApiError extends Error {
-  constructor(status, code, message, details) {
+  constructor(status, code, message, details, requestId) {
     super(message);
     this.status = status;
     this.code = code;
     this.details = details; // { field: ["msg", ...] } for validation errors
+    this.requestId = requestId;
   }
 }
 
@@ -60,7 +61,7 @@ async function rawFetch(path, { method = "GET", json, form, token, signal } = {}
 async function toError(res) {
   const data = await res.json().catch(() => null); // proxies can return HTML on 502/504
   const e = data?.error;
-  return new ApiError(res.status, e?.code ?? "unknown_error", e?.message ?? `Server error (${res.status})`, e?.details);
+  return new ApiError(res.status, e?.code ?? "unknown_error", e?.message ?? `Server error (${res.status})`, e?.details, e?.request_id);
 }
 
 async function toJson(res) {

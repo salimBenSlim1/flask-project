@@ -89,7 +89,7 @@ export default function JobFit() {
       const result = await api.recommendJobs(cv, { query: query.trim(), geo });
       setMatches(result.jobs || []);
     } catch (err) {
-      setError(err.message || "We couldn't find matching jobs. Please try again.");
+      setError(`${err.message || "We couldn't find matching jobs. Please try again."}${err.requestId ? ` Reference ID: ${err.requestId}.` : ""}`);
     } finally {
       setBusy(false);
     }
@@ -104,7 +104,7 @@ export default function JobFit() {
     try {
       setReport(await api.analyzeJob(cv, description.trim()));
     } catch (err) {
-      setError(err.message || "We couldn't analyze this job. Please try again.");
+      setError(`${err.message || "We couldn't analyze this job. Please try again."}${err.requestId ? ` Reference ID: ${err.requestId}.` : ""}`);
     } finally {
       setBusy(false);
     }

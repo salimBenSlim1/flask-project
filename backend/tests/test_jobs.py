@@ -118,6 +118,43 @@ def test_rank_jobs_retries_an_incomplete_match_response(app, monkeypatch):
     assert result[0]["score"] == 100
 
 
+def test_rank_jobs_falls_back_to_json_mode_if_strict_provider_call_fails(app, monkeypatch):
+    candidate = {
+        "id": 12, "title": "Backend Developer", "company": "Example", "location": "Remote",
+        "job_type": "Full-Time", "level": "Mid", "excerpt": "Python role",
+        "description": "Python and REST APIs",
+    }
+    method_calls = []
+
+    class Invocation:
+        def __init__(self, method):
+            self.method = method
+
+        def invoke(self, messages):
+            method_calls.append(self.method)
+            if self.method == "json_schema":
+                class ProviderError(RuntimeError):
+                    status_code = 400
+
+                raise ProviderError("provider cannot use strict output")
+            return {"raw": None, "parsed": {"matches": [{
+                "job_id": 12,
+                "summary": "Your Python background aligns.",
+                "requirements": [{"requirement": "Python", "status": "match", "cv_evidence": "Python"}],
+            }]}, "parsing_error": None}
+
+    class FakeModel:
+        def with_structured_output(self, schema, *, method, include_raw, strict=None):
+            return Invocation(method)
+
+    monkeypatch.setattr(jobs, "get_chat_model", lambda max_tokens=1024: FakeModel())
+    with app.app_context():
+        result = jobs.rank_jobs("Python engineer", [candidate])
+
+    assert method_calls == ["json_schema", "json_mode"]
+    assert result[0]["score"] == 100
+
+
 def test_analyze_retries_once_after_invalid_report(app, monkeypatch):
     valid = {"requirements": [{"requirement": "Python", "status": "match", "cv_evidence": "Python"}]}
 

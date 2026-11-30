@@ -100,6 +100,16 @@ def _structured_model(schema, max_tokens):
     return get_chat_model(max_tokens=max_tokens).with_structured_output(schema, **options)
 
 
+def _json_mode_model(schema, max_tokens):
+    return get_chat_model(max_tokens=max_tokens).with_structured_output(
+        schema, method="json_mode", include_raw=True
+    )
+
+
+def _supports_json_mode_fallback(error) -> bool:
+    return getattr(error, "status_code", None) in {400, 404, 422} or isinstance(error, (TypeError, ValueError))
+
+
 def _parsed_response(response):
     if isinstance(response, dict) and "parsed" in response:
         parsed = response.get("parsed")
@@ -319,10 +329,36 @@ def rank_jobs(cv_text: str, candidates: list[dict]) -> list[dict]:
         ("system", RANKING_SYSTEM_PROMPT),
         ("human", json.dumps(prompt_data, ensure_ascii=False)),
     ]
+    strict_mode = current_app.config.get("ANTHROPIC_MODEL") in STRICT_JSON_MODELS
     try:
-        model = _structured_model(RANKING_SCHEMA, max_tokens=4096)
+        try:
+            model = _structured_model(RANKING_SCHEMA, max_tokens=4096)
+        except Exception as exc:
+            if not strict_mode or not _supports_json_mode_fallback(exc):
+                raise
+            current_app.logger.warning(
+                "Strict job output setup failed rid=%s type=%s; using JSON mode",
+                getattr(g, "request_id", "-"),
+                type(exc).__name__,
+            )
+            model = _json_mode_model(RANKING_SCHEMA, max_tokens=4096)
+            strict_mode = False
+
         for attempt in range(2):
-            response = model.invoke(messages)
+            try:
+                response = model.invoke(messages)
+            except Exception as exc:
+                if not strict_mode or not _supports_json_mode_fallback(exc):
+                    raise
+                current_app.logger.warning(
+                    "Strict job output request failed rid=%s type=%s status=%s; retrying in JSON mode",
+                    getattr(g, "request_id", "-"),
+                    type(exc).__name__,
+                    getattr(exc, "status_code", "-"),
+                )
+                model = _json_mode_model(RANKING_SCHEMA, max_tokens=4096)
+                strict_mode = False
+                continue
             try:
                 return normalize_recommendations(_parsed_response(response), cv_text, candidates[:30])
             except ValueError as exc:
@@ -345,5 +381,10 @@ def rank_jobs(cv_text: str, candidates: list[dict]) -> list[dict]:
     except AppError:
         raise
     except Exception as exc:
-        current_app.logger.exception("Job recommendation model call failed")
+        current_app.logger.error(
+            "Job recommendation model call failed rid=%s type=%s status=%s",
+            getattr(g, "request_id", "-"),
+            type(exc).__name__,
+            getattr(exc, "status_code", "-"),
+        )
         raise BadGateway("AI job matching is temporarily unavailable. Please try again.", code="job_recommendation_failed") from exc
