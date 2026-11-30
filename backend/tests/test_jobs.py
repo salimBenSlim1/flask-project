@@ -132,6 +132,8 @@ def test_rank_jobs_falls_back_to_json_mode_if_strict_provider_call_fails(app, mo
 
         def invoke(self, messages):
             method_calls.append(self.method)
+            if self.method == "json_mode":
+                assert "JSON object" in messages[0][1]
             if self.method == "json_schema":
                 class ProviderError(RuntimeError):
                     status_code = 400
