@@ -1,7 +1,7 @@
 """Stateless CV-to-job analysis with evidence-grounded, validated output."""
 import json
 
-from flask import current_app
+from flask import current_app, g
 
 from ..errors import AppError, BadGateway
 from .rag.chain import get_chat_model
@@ -20,13 +20,76 @@ missing when no relevant evidence is present. Every non-empty cv_evidence must b
 from the CV. Never quote the job description as CV evidence. Recommendations must be truthful and
 must not suggest claiming experience the CV does not support. Keep the summary concise."""
 
+REPORT_SCHEMA = {
+    "title": "JobFitAnalysis",
+    "description": "A concise, evidence-grounded CV and job fit report.",
+    "type": "object",
+    "properties": {
+        "summary": {"type": "string"},
+        "requirements": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "requirement": {"type": "string"},
+                    "status": {"type": "string", "enum": ["match", "partial", "missing"]},
+                    "cv_evidence": {"type": "string"},
+                },
+                "required": ["requirement", "status", "cv_evidence"],
+                "additionalProperties": False,
+            },
+        },
+        "recommendations": {"type": "array", "items": {"type": "string"}},
+        "interview_questions": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["summary", "requirements", "recommendations", "interview_questions"],
+    "additionalProperties": False,
+}
 
-def normalize_report(raw: str, cv_text: str) -> dict:
-    """Validate model output, keep only verbatim CV evidence, and derive score locally."""
+
+def _content_text(content) -> str:
+    """Extract only text segments from LangChain/Groq message content."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            block if isinstance(block, str) else block.get("text", "")
+            for block in content
+            if isinstance(block, str) or (isinstance(block, dict) and isinstance(block.get("text"), str))
+        )
+    return ""
+
+
+def _decode_report(raw) -> dict:
+    """Read JSON objects from plain responses, fenced JSON, or brief model preambles."""
+    if isinstance(raw, dict):
+        return raw
+    text = _content_text(raw).strip()
+    if not text:
+        raise ValueError("The analysis response was empty")
     try:
-        data = json.loads(raw)
-    except (TypeError, json.JSONDecodeError) as exc:
-        raise ValueError("The analysis response was not valid JSON") from exc
+        data = json.loads(text)
+        if isinstance(data, dict):
+            return data
+    except json.JSONDecodeError:
+        pass
+
+    decoder = json.JSONDecoder()
+    for position, char in enumerate(text):
+        if char != "{":
+            continue
+        try:
+            data, _ = decoder.raw_decode(text[position:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(data, dict):
+            return data
+    raise ValueError("The analysis response did not contain a JSON object")
+
+
+def normalize_report(raw, cv_text: str) -> dict:
+    """Validate model output, keep only verbatim CV evidence, and derive score locally."""
+    data = _decode_report(raw)
     if not isinstance(data, dict) or not isinstance(data.get("requirements"), list):
         raise ValueError("The analysis response is missing requirements")
 
@@ -79,17 +142,42 @@ def normalize_report(raw: str, cv_text: str) -> dict:
 
 def analyze(cv_text: str, job_description: str) -> dict:
     prompt = json.dumps({"cv": cv_text, "job_description": job_description}, ensure_ascii=False)
+    messages = [("system", SYSTEM_PROMPT), ("human", prompt)]
     try:
-        response = get_chat_model(max_tokens=2048).invoke(
-            [("system", SYSTEM_PROMPT), ("human", prompt)]
-        )
-        raw = response.content if hasattr(response, "content") else str(response)
-        if not isinstance(raw, str):
-            raw = str(raw)
-        return normalize_report(raw, cv_text)
-    except ValueError as exc:
-        current_app.logger.warning("Job analysis returned invalid output: %s", exc)
-        raise BadGateway("The AI returned an invalid job analysis. Please try again.", code="job_analysis_invalid") from exc
+        configured_model = current_app.config.get("ANTHROPIC_MODEL", "")
+        strict_models = {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
+        structured_options = {"method": "json_mode", "include_raw": True}
+        if configured_model in strict_models:
+            structured_options.update(method="json_schema", include_raw=True, strict=True)
+        model = get_chat_model(max_tokens=3072).with_structured_output(REPORT_SCHEMA, **structured_options)
+        for attempt in range(2):
+            response = model.invoke(messages)
+            if isinstance(response, dict) and "parsed" in response:
+                raw = response.get("parsed")
+                if raw is None:
+                    raw = getattr(response.get("raw"), "content", "")
+            else:
+                raw = getattr(response, "content", response)
+            try:
+                return normalize_report(raw, cv_text)
+            except ValueError as exc:
+                current_app.logger.warning(
+                    "Job analysis response validation failed rid=%s attempt=%s error=%s",
+                    getattr(g, "request_id", "-"),
+                    attempt + 1,
+                    str(exc)[:200],
+                )
+                if attempt:
+                    raise BadGateway(
+                        "The AI couldn't produce a complete job analysis. Please try again.",
+                        code="job_analysis_invalid",
+                    ) from exc
+                messages.append((
+                    "human",
+                    "The previous response was incomplete or invalid. Return one complete JSON object "
+                    "with summary, requirements, recommendations, and interview_questions. Keep every "
+                    "requirement status to match, partial, or missing. Use the same CV and job data above.",
+                ))
     except AppError:
         raise
     except Exception as exc:
