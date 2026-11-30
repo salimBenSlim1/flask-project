@@ -14,7 +14,7 @@ STOPWORDS = set(
     "a an and are as at be by can could did do does for from how i in is it may might of on or the their "
     "this to was were what when where which who why will with would you your".split()
 )
-TOKEN_RE = re.compile(r"[\\w']+", re.UNICODE)
+TOKEN_RE = re.compile(r"[\w']+", re.UNICODE)
 VECTOR_WEIGHT = 0.65
 LEXICAL_WEIGHT = 1.0 - VECTOR_WEIGHT
 

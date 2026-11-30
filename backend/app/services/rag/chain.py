@@ -11,8 +11,8 @@ from langchain_groq import ChatGroq
 from ...errors import ServiceUnavailable
 from .retrieval import Passage
 
-CITATION_RE = re.compile(r"\\[(\\d+)\\]")
-OPEN_CITATION_RE = re.compile(r"\\[\\d*$")
+CITATION_RE = re.compile(r"\[(\d+)\]")
+OPEN_CITATION_RE = re.compile(r"\[\d*$")
 
 SYSTEM = """You answer questions about one document. Use the supplied excerpts as the only evidence about what the document says.
 
@@ -79,7 +79,7 @@ def sanitize_citations(answer: str, valid_indexes: set[int]) -> str:
         lambda match: match.group(0) if int(match.group(1)) in valid_indexes else "",
         answer,
     )
-    return re.sub(r"[ \t]+([,.;:!?])", r"\\1", cleaned)
+    return re.sub(r"[ \t]+([,.;:!?])", r"\1", cleaned)
 
 
 def sanitize_citation_stream(tokens, valid_indexes: set[int]):
@@ -95,7 +95,7 @@ def sanitize_citation_stream(tokens, valid_indexes: set[int]):
             safe_text = text
             citation_buffer = ""
         output_buffer += sanitize_citations(safe_text, valid_indexes)
-        output_buffer = re.sub(r"[ \t]+([,.;:!?])", r"\\1", output_buffer)
+        output_buffer = re.sub(r"[ \t]+([,.;:!?])", r"\1", output_buffer)
         ready = len(output_buffer.rstrip())
         if ready:
             yield output_buffer[:ready]
