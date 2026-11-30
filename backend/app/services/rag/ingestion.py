@@ -17,7 +17,7 @@ REMOTE_EMBED_BATCH = 64
 
 CV_MARKERS = re.compile(
     r"\b(curriculum vitae|resume|professional experience|work experience|"
-    r"employment history|education|technical skills|professional summary|"
+    r"employment history|work history|experience|skills|education|technical skills|professional summary|"
     r"certifications|projects|languages)\b",
     re.IGNORECASE,
 )
@@ -91,17 +91,9 @@ def _make_chunks(pages: list[tuple[int, str]], cfg) -> list[LCDocument]:
         separators=["\n\n", "\n", " • ", " | ", ". ", " ", ""],
     )
     docs = []
-    current_section = "General"
     for page_number, page_text in pages:
         if not page_text.strip():
             continue
-        page_docs = []
-        for line in page_text.splitlines():
-            heading = _section_for(line, current_section)
-            if heading != current_section:
-                current_section = heading
-            if line.strip():
-                page_docs.append((line, current_section))
         # Split page text, then attach the nearest detected section label as retrieval context.
         raw_chunks = splitter.split_text(page_text)
         for chunk in raw_chunks:
