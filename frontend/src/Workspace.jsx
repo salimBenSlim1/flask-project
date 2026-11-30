@@ -70,6 +70,20 @@ export default function Workspace() {
     setUploads((active) => active.filter((upload) => upload.id !== id));
   }
 
+  async function cancelProcessing(doc) {
+    try {
+      await api.deleteDocument(doc.id);
+      setDocs((current) => (current || []).filter((item) => item.id !== doc.id));
+      setThreads((current) => {
+        const { [doc.id]: _cancelled, ...rest } = current;
+        return rest;
+      });
+      if (selectedId === doc.id) setSelectedId(null);
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   function selectDocument(id) {
     setSelectedId(id);
     if (window.matchMedia("(max-width: 860px)").matches) setLibraryOpen(false);
@@ -98,6 +112,7 @@ export default function Workspace() {
         onUpload={onUpload}
         uploads={uploads}
         onCancelUpload={cancelUpload}
+        onCancelProcessing={cancelProcessing}
         error={error}
         onToggleLibrary={() => setLibraryOpen(false)}
         hidden={!libraryOpen}
