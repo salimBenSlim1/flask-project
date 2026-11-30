@@ -130,6 +130,13 @@ def ingest_document(app, document_id: int, pdf_bytes: bytes) -> None:
 def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
     started = perf_counter()
     cfg = app.config
+
+    def cancelled() -> bool:
+        # Query the database instead of trusting a possibly cached ORM identity.
+        return db.session.scalar(
+            db.select(Document.id).where(Document.id == document_id)
+        ) is None
+
     doc = db.session.get(Document, document_id)
     if doc is None:
         return
@@ -137,10 +144,15 @@ def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
     stage_started = perf_counter()
     pages = extract_pages(pdf_bytes, cfg["MAX_PDF_PAGES"])
     extract_seconds = perf_counter() - stage_started
+    if cancelled():
+        return
     chunks = _make_chunks(pages, cfg)
     if not chunks:
         raise IngestionError("No text found. Scanned PDFs need OCR, which isn't supported yet.")
     chunk_seconds = perf_counter() - stage_started - extract_seconds
+
+    if cancelled():
+        return
 
     stage_started = perf_counter()
     embeddings = get_embeddings()
@@ -150,6 +162,8 @@ def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
     stage_started = perf_counter()
     batch_size = REMOTE_EMBED_BATCH if cfg["EMBEDDINGS_PROVIDER"] in {"voyage", "openai"} else EMBED_BATCH
     for i in range(0, len(texts), batch_size):
+        if cancelled():
+            return
         vectors.extend(embeddings.embed_documents(texts[i : i + batch_size]))
     embed_seconds = perf_counter() - stage_started
 
@@ -157,6 +171,14 @@ def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
         raise IngestionError(f"The embedding service returned {len(vectors)} vectors for {len(chunks)} passages.")
     if any(len(vector) != cfg["EMBEDDING_DIM"] for vector in vectors):
         raise IngestionError(f"Embedding size mismatch: expected {cfg['EMBEDDING_DIM']} dimensions for every passage.")
+
+    if cancelled():
+        return
+
+    # Reload after the long embedding phase; the document may have been cancelled.
+    doc = db.session.get(Document, document_id)
+    if doc is None:
+        return
 
     stage_started = perf_counter()
     db.session.execute(
