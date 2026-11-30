@@ -363,3 +363,32 @@ def test_pdf_builder_roundtrip():
 
     reader = PdfReader(io.BytesIO(make_pdf(["hello (world)"])))
     assert "hello (world)" in reader.pages[0].extract_text()
+
+def test_cv_chunking_adds_section_context_and_uses_compact_chunks(app):
+    from app.services.rag.ingestion import _make_chunks
+
+    pages = [(1, "SALIM BEN SLIM\\nProfessional Summary\\nFull-stack developer.\\n"
+                 "Experience\\nSoftware Engineer at Acme from 2023 to present.\\n"
+                 "Skills\\nPython, Flask, React, PostgreSQL.")]
+    with app.app_context():
+        chunks = _make_chunks(pages, app.config)
+
+    assert chunks
+    assert all("Document type: CV" in chunk.page_content for chunk in chunks)
+    assert any("Section: Experience" in chunk.page_content for chunk in chunks)
+    assert any("Section: Skills" in chunk.page_content for chunk in chunks)
+
+
+def test_cv_query_expansion_adds_resume_vocabulary():
+    from app.services.rag.retrieval import _expand_terms
+
+    expanded = set(_expand_terms(["years", "experience", "skills"], True))
+    assert {"employment", "career", "professional", "technologies", "competencies", "present"} <= expanded
+
+
+def test_cv_prompt_requires_career_timeline_and_employment_distinctions():
+    from app.services.rag.chain import SYSTEM
+
+    assert "Do not add overlapping date ranges twice" in SYSTEM
+    assert "Separate professional employment, internships, freelance work" in SYSTEM
+    assert "A listed skill means it appears in the CV" in SYSTEM

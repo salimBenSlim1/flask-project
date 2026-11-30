@@ -1,5 +1,6 @@
-"""PDF -> pages -> chunks -> embeddings -> rows. Runs off the request thread."""
+"""PDF -> pages -> CV-aware chunks -> embeddings -> rows. Runs off the request thread."""
 import io
+import re
 from time import perf_counter
 
 from langchain_core.documents import Document as LCDocument
@@ -14,6 +15,31 @@ from .embeddings import get_embeddings
 EMBED_BATCH = 256
 REMOTE_EMBED_BATCH = 64
 
+CV_MARKERS = re.compile(
+    r"\b(curriculum vitae|resume|professional experience|work experience|"
+    r"employment history|education|technical skills|professional summary|"
+    r"certifications|projects|languages)\b",
+    re.IGNORECASE,
+)
+SECTION_HEADINGS = {
+    "summary": "Summary",
+    "profile": "Summary",
+    "professional summary": "Summary",
+    "experience": "Experience",
+    "work experience": "Experience",
+    "professional experience": "Experience",
+    "employment history": "Experience",
+    "education": "Education",
+    "academic background": "Education",
+    "skills": "Skills",
+    "technical skills": "Skills",
+    "core competencies": "Skills",
+    "projects": "Projects",
+    "personal projects": "Projects",
+    "certifications": "Certifications",
+    "languages": "Languages",
+}
+
 
 class IngestionError(Exception):
     """A problem with the user's file. The message is safe to show in the UI."""
@@ -27,7 +53,7 @@ def extract_pages(pdf_bytes: bytes, max_pages: int) -> list[tuple[int, str]]:
         total = len(reader.pages)
     except IngestionError:
         raise
-    except Exception as exc:  # pypdf raises many types on malformed input
+    except Exception as exc:
         raise IngestionError("This PDF couldn't be read. The file may be corrupted.") from exc
 
     if total > max_pages:
@@ -39,8 +65,58 @@ def extract_pages(pdf_bytes: bytes, max_pages: int) -> list[tuple[int, str]]:
             text = page.extract_text() or ""
         except Exception:
             text = ""
-        pages.append((number, text.replace("\x00", "")))  # Postgres rejects NUL characters
+        pages.append((number, text.replace("\x00", "")))
     return pages
+
+
+def _is_cv(pages: list[tuple[int, str]]) -> bool:
+    sample = "\n".join(text for _, text in pages[:5]).lower()
+    return len(CV_MARKERS.findall(sample)) >= 2
+
+
+def _section_for(text: str, current: str) -> str:
+    normalized = re.sub(r"[^a-z ]", "", text.lower()).strip()
+    normalized = re.sub(r"\s+", " ", normalized)
+    return SECTION_HEADINGS.get(normalized, current)
+
+
+def _make_chunks(pages: list[tuple[int, str]], cfg) -> list[LCDocument]:
+    is_cv = _is_cv(pages)
+    # Short CVs benefit from compact, section-local passages. Keep generic PDFs unchanged.
+    size = min(cfg["CHUNK_SIZE"], 850) if is_cv else cfg["CHUNK_SIZE"]
+    overlap = min(cfg["CHUNK_OVERLAP"], 120) if is_cv else cfg["CHUNK_OVERLAP"]
+    splitter = RecursiveCharacterTextSplitter(
+        chunk_size=size,
+        chunk_overlap=overlap,
+        separators=["\n\n", "\n", " • ", " | ", ". ", " ", ""],
+    )
+    docs = []
+    current_section = "General"
+    for page_number, page_text in pages:
+        if not page_text.strip():
+            continue
+        page_docs = []
+        for line in page_text.splitlines():
+            heading = _section_for(line, current_section)
+            if heading != current_section:
+                current_section = heading
+            if line.strip():
+                page_docs.append((line, current_section))
+        # Split page text, then attach the nearest detected section label as retrieval context.
+        raw_chunks = splitter.split_text(page_text)
+        for chunk in raw_chunks:
+            section = "General"
+            if is_cv:
+                chunk_start = page_text.find(chunk[: min(80, len(chunk))])
+                preceding = page_text[:chunk_start] if chunk_start >= 0 else ""
+                section = "General"
+                for line in preceding.splitlines():
+                    section = _section_for(line, section)
+                for line in chunk.splitlines():
+                    section = _section_for(line, section)
+            content = f"Document type: CV\nSection: {section}\n{chunk}" if is_cv else chunk
+            docs.append(LCDocument(page_content=content, metadata={"page": page_number}))
+    return docs
 
 
 def ingest_document(app, document_id: int, pdf_bytes: bytes) -> None:
@@ -58,22 +134,16 @@ def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
     started = perf_counter()
     cfg = app.config
     doc = db.session.get(Document, document_id)
-    if doc is None:  # deleted while queued
+    if doc is None:
         return
 
     stage_started = perf_counter()
     pages = extract_pages(pdf_bytes, cfg["MAX_PDF_PAGES"])
     extract_seconds = perf_counter() - stage_started
-    lc_docs = [LCDocument(page_content=t, metadata={"page": n}) for n, t in pages if t.strip()]
-    if not lc_docs:
+    chunks = _make_chunks(pages, cfg)
+    if not chunks:
         raise IngestionError("No text found. Scanned PDFs need OCR, which isn't supported yet.")
-
-    stage_started = perf_counter()
-    splitter = RecursiveCharacterTextSplitter(
-        chunk_size=cfg["CHUNK_SIZE"], chunk_overlap=cfg["CHUNK_OVERLAP"]
-    )
-    chunks = [c for c in splitter.split_documents(lc_docs) if c.page_content.strip()]
-    chunk_seconds = perf_counter() - stage_started
+    chunk_seconds = perf_counter() - stage_started - extract_seconds
 
     stage_started = perf_counter()
     embeddings = get_embeddings()
@@ -81,23 +151,15 @@ def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
     texts = [c.page_content for c in chunks]
     vectors: list[list[float]] = []
     stage_started = perf_counter()
-    batch_size = (
-        REMOTE_EMBED_BATCH
-        if cfg["EMBEDDINGS_PROVIDER"] in {"voyage", "openai"}
-        else EMBED_BATCH
-    )
+    batch_size = REMOTE_EMBED_BATCH if cfg["EMBEDDINGS_PROVIDER"] in {"voyage", "openai"} else EMBED_BATCH
     for i in range(0, len(texts), batch_size):
         vectors.extend(embeddings.embed_documents(texts[i : i + batch_size]))
     embed_seconds = perf_counter() - stage_started
 
     if len(vectors) != len(chunks):
-        raise IngestionError(
-            f"The embedding service returned {len(vectors)} vectors for {len(chunks)} passages."
-        )
+        raise IngestionError(f"The embedding service returned {len(vectors)} vectors for {len(chunks)} passages.")
     if any(len(vector) != cfg["EMBEDDING_DIM"] for vector in vectors):
-        raise IngestionError(
-            f"Embedding size mismatch: expected {cfg['EMBEDDING_DIM']} dimensions for every passage."
-        )
+        raise IngestionError(f"Embedding size mismatch: expected {cfg['EMBEDDING_DIM']} dimensions for every passage.")
 
     stage_started = perf_counter()
     db.session.execute(
@@ -121,18 +183,9 @@ def _ingest(app, document_id: int, pdf_bytes: bytes) -> None:
     db.session.commit()
     save_seconds = perf_counter() - stage_started
     app.logger.info(
-        "Ingested document %s: %d pages, %d chunks; extract=%.2fs chunk=%.2fs "
-        "model=%.2fs "
-        "embed=%.2fs save=%.2fs total=%.2fs",
-        document_id,
-        len(pages),
-        len(chunks),
-        extract_seconds,
-        chunk_seconds,
-        model_seconds,
-        embed_seconds,
-        save_seconds,
-        perf_counter() - started,
+        "Ingested document %s: %d pages, %d chunks; extract=%.2fs chunk=%.2fs model=%.2fs embed=%.2fs save=%.2fs total=%.2fs",
+        document_id, len(pages), len(chunks), extract_seconds, chunk_seconds,
+        model_seconds, embed_seconds, save_seconds, perf_counter() - started,
     )
 
 
