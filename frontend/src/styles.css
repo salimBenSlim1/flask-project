@@ -447,3 +447,10 @@ body { background: var(--paper); }
     max-width: 94%;
   }
 }
+
+/* ---------- cancel document processing ---------- */
+.doc-entry { display: flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0; }
+.doc-entry .doc { flex: 1; min-width: 0; }
+.doc-cancel { flex: none; padding: 0.35rem 0.45rem; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--danger); font-size: 0.75rem; cursor: pointer; }
+.doc-cancel:hover { border-color: var(--danger); background: var(--danger-bg); }
+.doc-cancel:focus-visible { outline-offset: 1px; }
