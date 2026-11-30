@@ -63,7 +63,7 @@ export default function Library({ docs, selectedId, onSelect, onUpload, uploads,
 
       <ul className="doc-list">
         {docs?.map((d) => (
-          <li key={d.id}>
+          <li className="doc-entry" key={d.id}>
             <button
               className={`doc ${d.status}`}
               aria-current={d.id === selectedId ? "true" : undefined}
@@ -73,6 +73,17 @@ export default function Library({ docs, selectedId, onSelect, onUpload, uploads,
               <span className="doc-status">{statusText(d)}</span>
               {d.status === "processing" && <span className="bar" aria-hidden="true" />}
             </button>
+            {d.status === "processing" && (
+              <button
+                type="button"
+                className="doc-cancel"
+                onClick={() => onCancelProcessing(d)}
+                aria-label={`Cancel processing of ${d.filename}`}
+                title="Cancel processing"
+              >
+                Cancel
+              </button>
+            )}
           </li>
         ))}
       </ul>
