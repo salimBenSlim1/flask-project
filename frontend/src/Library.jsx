@@ -7,7 +7,7 @@ function statusText(doc) {
   return doc.page_count === 1 ? "1 page" : `${doc.page_count} pages`;
 }
 
-export default function Library({ docs, selectedId, onSelect, onUpload, uploads, onCancelUpload, error, onToggleLibrary, hidden }) {
+export default function Library({ docs, selectedId, onSelect, onUpload, uploads, onCancelUpload, onCancelProcessing, error, onToggleLibrary, hidden }) {
   const input = useRef(null);
   const [dragging, setDragging] = useState(false);
 
