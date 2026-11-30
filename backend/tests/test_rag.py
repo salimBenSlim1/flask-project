@@ -367,9 +367,9 @@ def test_pdf_builder_roundtrip():
 def test_cv_chunking_adds_section_context_and_uses_compact_chunks(app):
     from app.services.rag.ingestion import _make_chunks
 
-    pages = [(1, "SALIM BEN SLIM\nProfessional Summary\nFull-stack developer.\n"
-                 "Experience\nSoftware Engineer at Acme from 2023 to present.\n"
-                 "Skills\nPython, Flask, React, PostgreSQL.")]
+    pages = [(1, "SALIM BEN SLIM\\nProfessional Summary\\nFull-stack developer.\\n"
+                 "Experience\\nSoftware Engineer at Acme from 2023 to present.\\n"
+                 "Skills\\nPython, Flask, React, PostgreSQL.")]
     with app.app_context():
         chunks = _make_chunks(pages, app.config)
 

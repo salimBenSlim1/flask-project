@@ -88,28 +88,33 @@ def _make_chunks(pages: list[tuple[int, str]], cfg) -> list[LCDocument]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=size,
         chunk_overlap=overlap,
-        separators=["\n\n", "\n", " • ", " | ", ". ", " ", ""],
+        separators=["\\n\\n", "\\n", " • ", " | ", ". ", " ", ""],
     )
     docs = []
     for page_number, page_text in pages:
         if not page_text.strip():
             continue
-        # Split page text, then attach the nearest detected section label as retrieval context.
-        raw_chunks = splitter.split_text(page_text)
-        for chunk in raw_chunks:
-            section = "General"
-            if is_cv:
-                chunk_start = page_text.find(chunk[: min(80, len(chunk))])
-                preceding = page_text[:chunk_start] if chunk_start >= 0 else ""
-                section = "General"
-                for line in preceding.splitlines():
-                    section = _section_for(line, section)
-                for line in chunk.splitlines():
-                    section = _section_for(line, section)
-            content = f"Document type: CV\nSection: {section}\n{chunk}" if is_cv else chunk
-            docs.append(LCDocument(page_content=content, metadata={"page": page_number}))
-    return docs
 
+        sections = [("General", [])]
+        if is_cv:
+            for line in page_text.splitlines():
+                current = sections[-1][0]
+                heading = _section_for(line, current)
+                if heading != current:
+                    sections.append((heading, [line]))
+                elif line.strip():
+                    sections[-1][1].append(line)
+        else:
+            sections = [("General", [page_text])]
+
+        for section, lines in sections:
+            section_text = "\\n".join(lines).strip()
+            if not section_text:
+                continue
+            for chunk in splitter.split_text(section_text):
+                content = f"Document type: CV\\nSection: {section}\\n{chunk}" if is_cv else chunk
+                docs.append(LCDocument(page_content=content, metadata={"page": page_number}))
+    return docs
 
 def ingest_document(app, document_id: int, pdf_bytes: bytes) -> None:
     with app.app_context():
