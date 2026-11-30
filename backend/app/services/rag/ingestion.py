@@ -88,7 +88,7 @@ def _make_chunks(pages: list[tuple[int, str]], cfg) -> list[LCDocument]:
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=size,
         chunk_overlap=overlap,
-        separators=["\\n\\n", "\\n", " • ", " | ", ". ", " ", ""],
+        separators=["\n\n", "\n", " • ", " | ", ". ", " ", ""],
     )
     docs = []
     for page_number, page_text in pages:
@@ -108,11 +108,11 @@ def _make_chunks(pages: list[tuple[int, str]], cfg) -> list[LCDocument]:
             sections = [("General", [page_text])]
 
         for section, lines in sections:
-            section_text = "\\n".join(lines).strip()
+            section_text = "\n".join(lines).strip()
             if not section_text:
                 continue
             for chunk in splitter.split_text(section_text):
-                content = f"Document type: CV\\nSection: {section}\\n{chunk}" if is_cv else chunk
+                content = f"Document type: CV\nSection: {section}\n{chunk}" if is_cv else chunk
                 docs.append(LCDocument(page_content=content, metadata={"page": page_number}))
     return docs
 
