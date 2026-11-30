@@ -134,8 +134,8 @@ def search(user_id: int, document_id: int, query: str, k: int) -> list[Passage]:
         scored.append((chunk, VECTOR_WEIGHT * max(0.0, cosine) + LEXICAL_WEIGHT * lexical + phrase_bonus))
     scored.sort(key=lambda pair: (pair[1], -pair[0].position), reverse=True)
 
-    selected = scored[:k]
-    # For compact CVs, include immediate neighboring chunks when they add chronology/context.
+    # Reserve two slots for neighboring CV passages so role dates and bullet details stay together.
+    selected = scored[: max(1, k - 2) if is_cv and k > 2 else k]
     if is_cv and selected:
         selected_ids = {chunk.id for chunk, _ in selected}
         selected_positions = {chunk.position for chunk, _ in selected}
