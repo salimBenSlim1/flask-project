@@ -147,6 +147,14 @@ export async function analyzeJob(cv, jobDescription) {
   return (await authed("/jobs/analyze", { method: "POST", form })).data;
 }
 
+export async function recommendJobs(cv, { query = "", geo = "anywhere" } = {}) {
+  const form = new FormData();
+  form.append("cv", cv);
+  form.append("query", query);
+  form.append("geo", geo);
+  return (await authed("/jobs/recommendations", { method: "POST", form })).data;
+}
+
 // Streams an answer. Server-sent events: `sources` once, many `token`, then `done` (or `error`).
 export async function askStream(docId, { question, history }, { signal, onSources, onToken }) {
   const res = await authedResponse(`/documents/${docId}/ask`, {

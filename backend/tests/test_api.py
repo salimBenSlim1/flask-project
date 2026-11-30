@@ -1,3 +1,4 @@
+import pytest
 from conftest import auth_header, make_pdf, register
 
 
@@ -107,3 +108,69 @@ def test_job_analysis_returns_report_without_persisting_upload(client, monkeypat
     assert response.status_code == 200
     assert response.get_json()["data"] == expected
     assert response.get_json()["data"]["score"] == 75
+
+
+def test_job_recommendations_require_auth(client):
+    assert client.post("/api/jobs/recommendations", data={}).status_code == 401
+
+
+def test_job_recommendations_fetch_and_return_scored_source_listings(client, monkeypatch):
+    import io
+
+    from app.controllers import job_controller
+
+    candidate = {
+        "id": 52, "title": "Backend Engineer", "company": "Example Labs", "location": "Anywhere",
+        "job_type": "Full-Time", "level": "Mid", "excerpt": "Build APIs", "description": "Python backend APIs",
+        "published_at": "2026-11-30T09:00:00Z", "salary": "", "source": "Jobicy",
+        "source_url": "https://jobicy.com/jobs/backend-role",
+    }
+    rated = {"job": candidate, "score": 75, "summary": "Good fit", "requirements": []}
+    headers = auth_header(client)
+    monkeypatch.setattr(job_controller.job_feed, "search_jobs", lambda query, geo: [candidate])
+    monkeypatch.setattr(job_controller.jobs, "rank_jobs", lambda cv, feed: [rated])
+
+    response = client.post("/api/jobs/recommendations", data={
+        "cv": (io.BytesIO(make_pdf(["Backend engineer building production Python REST APIs for customers"])), "cv.pdf"),
+        "query": "backend engineer",
+        "geo": "europe",
+    }, headers=headers, content_type="multipart/form-data")
+
+    assert response.status_code == 200
+    data = response.get_json()["data"]
+    assert data["source"] == "Jobicy"
+    assert data["jobs"][0]["score"] == 75
+    assert data["jobs"][0]["job"]["source_url"] == "https://jobicy.com/jobs/backend-role"
+
+
+def test_job_recommendations_skip_ai_when_feed_is_empty(client, monkeypatch):
+    import io
+
+    from app.controllers import job_controller
+
+    headers = auth_header(client)
+    monkeypatch.setattr(job_controller.job_feed, "search_jobs", lambda query, geo: [])
+    monkeypatch.setattr(job_controller.jobs, "rank_jobs", lambda *args: pytest.fail("AI should not run"))
+    response = client.post("/api/jobs/recommendations", data={
+        "cv": (io.BytesIO(make_pdf(["Backend engineer building production Python REST APIs for customers"])), "cv.pdf"),
+        "query": "",
+        "geo": "anywhere",
+    }, headers=headers, content_type="multipart/form-data")
+
+    assert response.status_code == 200
+    assert response.get_json()["data"]["jobs"] == []
+
+
+def test_job_recommendations_reject_invalid_region_before_fetch(client, monkeypatch):
+    import io
+
+    from app.controllers import job_controller
+
+    monkeypatch.setattr(job_controller.job_feed, "search_jobs", lambda *args: pytest.fail("invalid region fetched"))
+    response = client.post("/api/jobs/recommendations", data={
+        "cv": (io.BytesIO(make_pdf(["Backend engineer building production Python REST APIs for customers"])), "cv.pdf"),
+        "geo": "moon",
+    }, headers=auth_header(client))
+
+    assert response.status_code == 400
+    assert response.get_json()["error"]["code"] == "invalid_job_region"

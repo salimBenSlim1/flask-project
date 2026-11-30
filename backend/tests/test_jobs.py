@@ -3,7 +3,7 @@ import json
 import pytest
 
 from app.services import jobs
-from app.services.jobs import normalize_report
+from app.services.jobs import normalize_recommendations, normalize_report
 
 
 def test_normalize_report_keeps_only_exact_cv_evidence_and_calculates_score():
@@ -46,6 +46,76 @@ def test_normalize_report_reads_text_blocks_from_groq_message_content():
     result = normalize_report([{"type": "text", "text": report}], "Python engineer")
 
     assert result["score"] == 100
+
+
+def test_normalize_recommendations_scores_valid_jobs_and_drops_unknown_ids_and_quotes():
+    report = {
+        "matches": [
+            {
+                "job_id": 12,
+                "summary": "Good experience match.",
+                "requirements": [
+                    {"requirement": "Python APIs", "status": "match", "cv_evidence": "Built Python APIs"},
+                    {"requirement": "Cloud deployment", "status": "partial", "cv_evidence": "Expert in Kubernetes"},
+                ],
+            },
+            {"job_id": 999, "summary": "Invented listing", "requirements": []},
+            {"job_id": 12, "summary": "Duplicate", "requirements": []},
+            {
+                "job_id": 13,
+                "summary": "Adjacent experience.",
+                "requirements": [{"requirement": "Cloud", "status": "partial", "cv_evidence": "Cloud expert"}],
+            },
+        ]
+    }
+    candidates = [
+        {"id": 12, "title": "Backend Developer", "source": "Jobicy"},
+        {"id": 13, "title": "Cloud Developer", "source": "Jobicy"},
+    ]
+
+    result = normalize_recommendations(report, "Built Python APIs for a product", candidates)
+
+    assert len(result) == 2
+    assert result[0]["job"]["title"] == "Backend Developer"
+    assert result[0]["score"] == 75
+    assert result[0]["requirements"][1]["cv_evidence"] == ""
+    assert result[1]["job"]["id"] == 13
+    assert result[1]["score"] == 50
+
+
+def test_rank_jobs_retries_an_incomplete_match_response(app, monkeypatch):
+    candidate = {
+        "id": 12, "title": "Backend Developer", "company": "Example", "location": "Remote",
+        "job_type": "Full-Time", "level": "Mid", "excerpt": "Python role",
+        "description": "Python and REST APIs",
+    }
+
+    class StructuredModel:
+        def __init__(self):
+            self.calls = 0
+
+        def with_structured_output(self, schema, *, method, include_raw, strict=None):
+            assert schema["title"] == "JobRecommendations"
+            assert include_raw is True
+            assert method == "json_schema" and strict is True
+            return self
+
+        def invoke(self, messages):
+            self.calls += 1
+            parsed = {"wrong_key": []} if self.calls == 1 else {"matches": [{
+                "job_id": 12,
+                "summary": "Your Python API experience matches.",
+                "requirements": [{"requirement": "Python APIs", "status": "match", "cv_evidence": "Python APIs"}],
+            }]}
+            return {"raw": None, "parsed": parsed, "parsing_error": None}
+
+    model = StructuredModel()
+    monkeypatch.setattr(jobs, "get_chat_model", lambda max_tokens=1024: model)
+    with app.app_context():
+        result = jobs.rank_jobs("Python APIs on my CV", [candidate])
+
+    assert model.calls == 2
+    assert result[0]["score"] == 100
 
 
 def test_analyze_retries_once_after_invalid_report(app, monkeypatch):

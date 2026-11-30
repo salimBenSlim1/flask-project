@@ -37,6 +37,12 @@ when manually started.
   `POST /api/jobs/analyze` as multipart fields `cv` and `job_description`. The API analyzes the PDF in
   memory and does not save the CV, job text, or report. `JOB_ANALYSIS_RATE_LIMIT` defaults to 5 requests
   per user per minute. Only text-based PDFs are supported; LinkedIn URLs are not fetched.
+- **Remote job recommendations**: `POST /api/jobs/recommendations` searches the public Jobicy API
+  for recent remote listings and ranks up to 30 against the submitted CV. The feed is cached in Redis
+  for 15 minutes; every recommendation links to its Jobicy source listing and is labeled accordingly.
+  `JOB_RECOMMENDATION_RATE_LIMIT` defaults to 5 requests per user per minute. The backend needs outbound
+  HTTPS access to `jobicy.com`. Jobicy listing availability can change, so users should confirm details
+  on the source page. Broader local feeds can be added with a provider API key (for example Adzuna).
 - **Big uploads / streaming on Vercel**: set `VITE_API_URL=https://<your-service>.onrender.com` in the Vercel
   project env (Production) and `CORS_ORIGINS=https://<your-app>.vercel.app` on Render. The browser then talks to
   the API directly, avoiding proxy body limits and response buffering.

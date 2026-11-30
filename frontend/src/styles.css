@@ -177,10 +177,38 @@ mark { background: var(--mark); color: #1b1b1b; border-radius: 2px; padding: 0 1
 .job-fit-intro h1 { font: 600 clamp(1.8rem, 4vw, 2.6rem)/1.14 var(--serif); letter-spacing: -0.025em; margin-bottom: 0.6rem; }
 .job-fit-intro > .muted { max-width: 58ch; }
 .job-fit-form { padding: clamp(1rem, 3vw, 1.5rem); }
-.job-fit-form .field input[type="file"] { padding: 0.7rem; }
+.job-fit-form .field input[type="file"], .job-fit-form .field select, .cv-upload-card .field input[type="file"] { padding: 0.7rem; }
 .job-fit-form .field textarea { min-height: 180px; resize: vertical; }
 .job-fit-form > .btn { min-height: 44px; }
-.job-privacy, .job-disclaimer { color: var(--ink-2); font-size: 0.78rem; margin-top: 0.75rem; }
+.cv-upload-card { padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.cv-upload-card .field { margin-bottom: 0; }
+.job-privacy, .job-disclaimer, .job-source-note { color: var(--ink-2); font-size: 0.78rem; margin-top: 0.75rem; }
+.job-mode-tabs { display: flex; gap: 0.4rem; border-bottom: 1px solid var(--rule); margin: 1.25rem 0 0; }
+.job-mode-tabs button { padding: 0.7rem 0.85rem; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-2); cursor: pointer; }
+.job-mode-tabs button[aria-current="page"] { border-bottom-color: var(--pen); color: var(--ink); font-weight: 700; }
+.job-search-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(190px, 0.7fr); gap: 1rem; }
+.job-results { margin-top: 1.6rem; }
+.job-results-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 0.8rem; margin: 0 0 0.9rem; }
+.job-results-heading h2 { font: 600 1.35rem var(--serif); }
+.job-results-heading span { font-size: 0.85rem; }
+.job-result { padding: 1.25rem; }
+.job-result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.job-result-head .job-eyebrow { margin-bottom: 0.2rem; }
+.job-result-head h2 { font: 600 1.3rem/1.2 var(--serif); }
+.job-result-meta { color: var(--ink-2); font-size: 0.82rem; margin-top: 0.4rem; }
+.job-fit-score { flex: none; display: flex; align-items: baseline; gap: 0.2rem; padding: 0.45rem 0.65rem; border-radius: 10px; background: color-mix(in srgb, var(--pen) 10%, var(--surface)); color: var(--pen); }
+.job-fit-score strong { font-size: 1.25rem; }
+.job-fit-score span { font-size: 0.72rem; font-weight: 700; }
+.job-match-summary { margin-top: 0.9rem; line-height: 1.6; }
+.job-match-list { display: grid; gap: 0.7rem; list-style: none; margin: 1rem 0; padding: 0; }
+.job-match-list li { display: flex; align-items: flex-start; gap: 0.65rem; }
+.job-match-detail { display: grid; gap: 0.18rem; }
+.job-match-detail strong { font-size: 0.88rem; }
+.job-match-detail small { color: var(--ink-2); line-height: 1.45; }
+.job-result-footer { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--rule); color: var(--ink-2); font-size: 0.76rem; }
+.job-result-footer a { color: var(--pen); font-weight: 700; text-decoration: none; }
+.job-result-footer a:hover { text-decoration: underline; }
+.job-empty h3 { margin-bottom: 0.35rem; font: 600 1.1rem var(--serif); }
 .job-loading { display: flex; align-items: center; gap: 0.8rem; margin-top: 1.25rem; color: var(--ink-2); }
 .job-report { margin-top: 1.5rem; }
 .job-report .card { padding: clamp(1rem, 3vw, 1.5rem); }
@@ -208,6 +236,10 @@ mark { background: var(--mark); color: #1b1b1b; border-radius: 2px; padding: 0 1
   .score-ring { width: 72px; height: 72px; border-width: 4px; }
   .score-ring strong { font-size: 1.55rem; }
   .requirement-title { align-items: flex-start; }
+  .job-search-fields { grid-template-columns: 1fr; gap: 0; }
+  .job-result { padding: 1rem; }
+  .job-result-head h2 { font-size: 1.15rem; }
+  .job-result-footer { align-items: flex-start; }
 }
 
 
@@ -447,10 +479,3 @@ body { background: var(--paper); }
     max-width: 94%;
   }
 }
-
-/* ---------- cancel document processing ---------- */
-.doc-entry { display: flex; align-items: center; gap: 0.25rem; padding: 0.1rem 0; }
-.doc-entry .doc { flex: 1; min-width: 0; }
-.doc-cancel { flex: none; padding: 0.35rem 0.45rem; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--danger); font-size: 0.75rem; cursor: pointer; }
-.doc-cancel:hover { border-color: var(--danger); background: var(--danger-bg); }
-.doc-cancel:focus-visible { outline-offset: 1px; }
