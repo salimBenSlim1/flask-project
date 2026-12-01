@@ -32,10 +32,8 @@ class Config:
     JSON_SORT_KEYS = False
 
     # --- RAG ---
-    # GROQ_API_KEY is canonical; keep the legacy name for existing Render deployments.
-    GROQ_API_KEY = os.environ.get("GROQ_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
-    ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY") or GROQ_API_KEY
-    ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "openai/gpt-oss-20b")
+    GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
+    GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
     EMBEDDINGS_PROVIDER = os.environ.get("EMBEDDINGS_PROVIDER", "fastembed")  # fastembed|voyage|openai|hashing
     EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "BAAI/bge-small-en-v1.5")
     EMBEDDING_DIM = EMBEDDING_DIM
@@ -71,7 +69,7 @@ class TestingConfig(Config):
     EMBEDDINGS_PROVIDER = "hashing"
     INGEST_SYNC = True
     GROQ_API_KEY = "test-key"
-    ANTHROPIC_API_KEY = "test-key"
+    GROQ_MODEL = "openai/gpt-oss-20b"
     SECRET_KEY = "test-secret-key-that-is-long-enough-for-hs256"
 
 

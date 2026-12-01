@@ -24,10 +24,9 @@ when manually started.
   names, and rule wording can rank alongside semantically similar passages. Answers are skipped
   when the best passage scores below `RAG_MIN_RELEVANCE_SCORE` (default `0.20`); lower the value
   to include weaker matches, or raise it to be more conservative. Tune it against representative documents.
-- **Groq** powers document answers and job matching. Set `GROQ_API_KEY` and `ANTHROPIC_MODEL`
-  (for example, `openai/gpt-oss-20b`) on Render. The legacy `ANTHROPIC_API_KEY` is still accepted
-  for existing deployments. Provider 429 responses now return a clear retryable limit error, while
-  invalid credentials and unavailable models have separate actionable errors.
+- **Groq** powers document answers and job matching. Set `GROQ_API_KEY` on Render; `GROQ_MODEL`
+  defaults to `openai/gpt-oss-20b`. Provider 429 responses return a clear retryable limit error,
+  while invalid credentials and unavailable models have separate actionable errors.
 - **Embeddings** default to a local model (`fastembed`, no key). It needs ~300 MB of RAM, which is tight on
   Render's free 512 MB tier. If you hit memory limits, use an API provider: `pip install langchain-voyageai`
   (or `langchain-openai`), set `EMBEDDINGS_PROVIDER=voyage|openai`, `EMBEDDING_MODEL`, the provider's API key,

@@ -106,11 +106,11 @@ This creates a local .env file from .env.example and generates a development sec
 Open .env and configure the Groq settings:
 
 ~~~env
-ANTHROPIC_API_KEY=your_groq_api_key
-ANTHROPIC_MODEL=openai/gpt-oss-20b
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-20b
 ~~~
 
-**Why are the variables named ANTHROPIC_*?** These names are retained for compatibility with the existing Render environment configuration. In this project, the configured provider is Groq.
+
 
 Keep your real .env file and API keys private. Never commit secrets to Git.
 

@@ -98,7 +98,7 @@ STRICT_JSON_MODELS = {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}
 
 def _structured_model(schema, max_tokens):
     options = {"method": "json_mode", "include_raw": True}
-    if current_app.config.get("ANTHROPIC_MODEL") in STRICT_JSON_MODELS:
+    if current_app.config.get("GROQ_MODEL") in STRICT_JSON_MODELS:
         options.update(method="json_schema", include_raw=True, strict=True)
     return get_chat_model(max_tokens=max_tokens).with_structured_output(schema, **options)
 
@@ -336,7 +336,7 @@ def rank_jobs(cv_text: str, candidates: list[dict]) -> list[dict]:
         ("system", RANKING_SYSTEM_PROMPT),
         ("human", json.dumps(prompt_data, ensure_ascii=False)),
     ]
-    strict_mode = current_app.config.get("ANTHROPIC_MODEL") in STRICT_JSON_MODELS
+    strict_mode = current_app.config.get("GROQ_MODEL") in STRICT_JSON_MODELS
     try:
         try:
             model = _structured_model(RANKING_SCHEMA, max_tokens=4096)
