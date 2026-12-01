@@ -295,6 +295,7 @@ def test_document_quota(client, app, alice):
 
 def test_missing_api_key_is_a_clear_503(client, app, alice):
     doc_id = upload(client, alice, PAGES).get_json()["data"]["id"]
+    app.config["GROQ_API_KEY"] = None
     app.config["ANTHROPIC_API_KEY"] = None
     res = client.post(f"/api/documents/{doc_id}/ask", json={"question": "rent?"}, headers=alice)
     assert res.status_code == 503 and res.get_json()["error"]["code"] == "llm_not_configured"
@@ -309,6 +310,7 @@ def test_chat_model_uses_groq_with_existing_render_settings(app, monkeypatch):
             captured.update(kwargs)
 
     monkeypatch.setattr(chain, "ChatGroq", FakeChatGroq)
+    app.config["GROQ_API_KEY"] = None
     app.config["ANTHROPIC_API_KEY"] = "groq-test-key"
     app.config["ANTHROPIC_MODEL"] = "openai/gpt-oss-20b"
 
@@ -320,6 +322,25 @@ def test_chat_model_uses_groq_with_existing_render_settings(app, monkeypatch):
     assert captured["model"] == "openai/gpt-oss-20b"
 
 
+def test_chat_model_accepts_standard_groq_api_key(app, monkeypatch):
+    from app.services.rag import chain
+
+    captured = {}
+
+    class FakeChatGroq:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(chain, "ChatGroq", FakeChatGroq)
+    app.config["ANTHROPIC_API_KEY"] = None
+    app.config["GROQ_API_KEY"] = "standard-groq-key"
+
+    with app.app_context():
+        chain.get_chat_model()
+
+    assert captured["api_key"] == "standard-groq-key"
+
+
 def test_llm_failure_is_a_502_not_a_stack_trace(client, alice, monkeypatch):
     def boom(_):
         raise RuntimeError("provider exploded")
@@ -328,6 +349,26 @@ def test_llm_failure_is_a_502_not_a_stack_trace(client, alice, monkeypatch):
     doc_id = upload(client, alice, PAGES).get_json()["data"]["id"]
     res = client.post(f"/api/documents/{doc_id}/ask", json={"question": "rent?", "stream": False}, headers=alice)
     assert res.status_code == 502 and "exploded" not in res.get_data(as_text=True)
+
+
+def test_llm_rate_limit_has_specific_api_error(client, alice, monkeypatch):
+    class ProviderRateLimit(RuntimeError):
+        status_code = 429
+
+    def boom(_):
+        raise ProviderRateLimit("sensitive provider response")
+
+    monkeypatch.setattr("app.controllers.document_controller.get_chat_model", lambda: RunnableLambda(boom))
+    doc_id = upload(client, alice, PAGES).get_json()["data"]["id"]
+    response = client.post(
+        f"/api/documents/{doc_id}/ask",
+        json={"question": "rent?", "stream": False},
+        headers=alice,
+    )
+
+    assert response.status_code == 429
+    assert response.get_json()["error"]["code"] == "ai_rate_limited"
+    assert "sensitive provider response" not in response.get_data(as_text=True)
 
 
 def test_rate_limit(client, app, alice, llm):

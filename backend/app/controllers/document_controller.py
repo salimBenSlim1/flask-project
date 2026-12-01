@@ -8,6 +8,7 @@ from ..errors import BadGateway, BadRequest, Conflict, Forbidden, NotFound
 from ..extensions import db
 from ..models.document import STATUS_READY, Chunk, Document
 from ..schemas import AskSchema, document_out, documents_out
+from ..services.ai_errors import translate_ai_error
 from ..services.rag import jobs
 from ..services.rag.chain import (
     build_chain,
@@ -122,7 +123,11 @@ def ask(doc_id: int):
             answer = sanitize_citations(chain.invoke(inputs), valid_indexes)
         except Exception as exc:
             current_app.logger.exception("LLM call failed")
-            raise BadGateway("The AI model request failed. Please try again.", code="llm_error") from exc
+            raise translate_ai_error(
+                exc,
+                fallback_code="llm_error",
+                fallback_message="The AI model request failed. Please try again.",
+            ) from exc
         return jsonify({"data": {"answer": answer, "sources": sources}}), 200
 
     def generate():
@@ -131,9 +136,14 @@ def ask(doc_id: int):
             for token in sanitize_citation_stream(chain.stream(inputs), valid_indexes):
                 if token:
                     yield _sse("token", {"text": token})
-        except Exception:
+        except Exception as exc:
             current_app.logger.exception("LLM stream failed")
-            yield _sse("error", {"code": "llm_error", "message": "The AI model request failed. Please try again."})
+            error = translate_ai_error(
+                exc,
+                fallback_code="llm_error",
+                fallback_message="The AI model request failed. Please try again.",
+            )
+            yield _sse("error", {"code": error.code, "message": error.message})
             return
         yield _sse("done", {})
 

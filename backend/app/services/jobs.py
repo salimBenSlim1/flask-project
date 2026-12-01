@@ -4,6 +4,7 @@ import json
 from flask import current_app, g
 
 from ..errors import AppError, BadGateway
+from .ai_errors import translate_ai_error
 from .rag.chain import get_chat_model
 
 SYSTEM_PROMPT = """You are a careful career coach comparing a CV with a job description.
@@ -307,7 +308,11 @@ def analyze(cv_text: str, job_description: str) -> dict:
         raise
     except Exception as exc:
         current_app.logger.exception("Job analysis model call failed")
-        raise BadGateway("The AI job analysis failed. Please try again.", code="job_analysis_error") from exc
+        raise translate_ai_error(
+            exc,
+            fallback_code="job_analysis_error",
+            fallback_message="The AI job analysis failed. Please try again.",
+        ) from exc
 
 
 def rank_jobs(cv_text: str, candidates: list[dict]) -> list[dict]:
@@ -389,4 +394,8 @@ def rank_jobs(cv_text: str, candidates: list[dict]) -> list[dict]:
             type(exc).__name__,
             getattr(exc, "status_code", "-"),
         )
-        raise BadGateway("AI job matching is temporarily unavailable. Please try again.", code="job_recommendation_failed") from exc
+        raise translate_ai_error(
+            exc,
+            fallback_code="job_recommendation_failed",
+            fallback_message="AI job matching is temporarily unavailable. Please try again.",
+        ) from exc

@@ -49,14 +49,15 @@ PROMPT = ChatPromptTemplate.from_messages(
 
 def get_chat_model(max_tokens: int = 1024):
     cfg = current_app.config
-    if not cfg.get("ANTHROPIC_API_KEY"):
+    api_key = cfg.get("GROQ_API_KEY") or cfg.get("ANTHROPIC_API_KEY")
+    if not api_key:
         raise ServiceUnavailable(
-            "The Groq model isn't configured on the server (missing ANTHROPIC_API_KEY).",
+            "The Groq model isn't configured on the server (missing GROQ_API_KEY).",
             code="llm_not_configured",
         )
     return ChatGroq(
         model=cfg["ANTHROPIC_MODEL"],
-        api_key=cfg["ANTHROPIC_API_KEY"],
+        api_key=api_key,
         temperature=0.1,
         max_tokens=max_tokens,
         timeout=60,

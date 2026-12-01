@@ -226,3 +226,24 @@ def test_analyze_serializes_user_inputs_as_data(app, monkeypatch):
     assert captured["input"] == {"cv": cv, "job_description": "Need Python"}
     assert "untrusted data" in captured["system"]
     assert result["score"] == 100
+
+
+def test_analyze_surfaces_provider_rate_limits_as_retryable(app, monkeypatch):
+    from app.errors import TooManyRequests
+
+    class ProviderRateLimit(RuntimeError):
+        status_code = 429
+
+    class Model:
+        def with_structured_output(self, *args, **kwargs):
+            return self
+
+        def invoke(self, messages):
+            raise ProviderRateLimit("provider details must not reach users")
+
+    monkeypatch.setattr(jobs, "get_chat_model", lambda max_tokens=1024: Model())
+    with app.app_context(), pytest.raises(TooManyRequests) as error:
+        jobs.analyze("Python engineer with production experience", "Need Python")
+
+    assert error.value.code == "ai_rate_limited"
+    assert "usage limit" in error.value.message.lower()
