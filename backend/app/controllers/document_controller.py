@@ -4,7 +4,7 @@ from flask import Response, current_app, g, jsonify, request, stream_with_contex
 from sqlalchemy import delete, func
 from werkzeug.utils import secure_filename
 
-from ..errors import BadGateway, BadRequest, Conflict, Forbidden, NotFound
+from ..errors import BadRequest, Conflict, Forbidden, NotFound
 from ..extensions import db
 from ..models.document import STATUS_READY, Chunk, Document
 from ..schemas import AskSchema, document_out, documents_out
