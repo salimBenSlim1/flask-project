@@ -42,11 +42,6 @@ services:
     ipAllowList: []            # empty = reachable only from your other Render services (private network)
 
 databases:
-  - name: flask-db
-    region: frankfurt
-    plan: free
-    databaseName: app
-    user: app
   - name: flask-db-blank
     region: frankfurt
     plan: free
