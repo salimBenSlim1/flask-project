@@ -16,7 +16,7 @@ langchain-groq>=1.2.1
 pypdf>=5.0
 pgvector>=0.5.1
 fastembed>=0.4
-numpy>=2.5.4
+numpy>=2.5.5
 # Optional embedding providers (set EMBEDDINGS_PROVIDER accordingly):
 #   langchain-voyageai   -> EMBEDDINGS_PROVIDER=voyage
 #   langchain-openai     -> EMBEDDINGS_PROVIDER=openai
