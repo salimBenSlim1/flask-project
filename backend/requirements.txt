@@ -6,7 +6,7 @@ marshmallow>=4.4.0
 python-dotenv>=1.2.4
 gunicorn>=26.2.0
 pytest>=9.2.0
-psycopg2-binary>=2.9
+psycopg2-binary>=2.9.13
 redis>=8.1.0
 
 # --- RAG ---
